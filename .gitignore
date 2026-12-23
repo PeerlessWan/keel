@@ -7,6 +7,10 @@ Testing/
 # Rust
 target/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # 编辑器 / 系统
 .vscode/
 .idea/
