@@ -17,6 +17,63 @@ _lib.keel_publish.restype = c_int
 _lib.keel_publisher_destroy.argtypes = [c_void_p]
 _lib.keel_subscriber_open.argtypes = [c_char_p, c_size_t, c_size_t, c_int, POINTER(c_void_p)]
 _lib.keel_subscriber_open.restype = c_int
+_lib.keel_channel_options_init.argtypes = [c_void_p]
+_lib.keel_publisher_create_v2.argtypes = [c_void_p, POINTER(c_void_p)]
+_lib.keel_publisher_create_v2.restype = c_int
+_lib.keel_subscriber_open_v2.argtypes = [c_void_p, POINTER(c_void_p)]
+_lib.keel_subscriber_open_v2.restype = c_int
+_lib.keel_subscriber_wait.argtypes = [c_void_p, c_uint64]
+_lib.keel_subscriber_wait.restype = c_int
+
+
+class ChannelOptions(ctypes.Structure):
+    _fields_ = [
+        ("struct_size", c_size_t),
+        ("name", c_char_p),
+        ("payload_bytes", c_size_t),
+        ("depth", c_size_t),
+        ("max_subscribers", c_size_t),
+        ("delivery", c_int),
+        ("lease_timeout_ns", c_uint64),
+        ("header", c_int),
+        ("notify", c_int),
+        ("auth", c_int),
+        ("integrity", c_int),
+        ("encrypt", c_int),
+        ("auth_key", c_void_p),
+        ("auth_key_size", c_size_t),
+        ("encrypt_key", c_void_p),
+        ("encrypt_key_size", c_size_t),
+    ]
+
+
+def _make_options(name, payload_bytes, depth, delivery, notify=0, auth=0, integrity=0,
+                  encrypt=0, auth_key=None, encrypt_key=None, header=0, max_subscribers=4):
+    opts = ChannelOptions()
+    _lib.keel_channel_options_init(ctypes.byref(opts))
+    opts.name = name.encode()
+    opts.payload_bytes = payload_bytes
+    opts.depth = depth
+    opts.max_subscribers = max_subscribers
+    opts.delivery = delivery
+    opts.header = header
+    opts.notify = notify
+    opts.auth = auth
+    opts.integrity = integrity
+    opts.encrypt = encrypt
+    keep = []
+    if auth_key is not None:
+        buf = ctypes.create_string_buffer(bytes(auth_key), len(auth_key))
+        keep.append(buf)
+        opts.auth_key = ctypes.cast(buf, c_void_p)
+        opts.auth_key_size = len(auth_key)
+    if encrypt_key is not None:
+        buf = ctypes.create_string_buffer(bytes(encrypt_key), len(encrypt_key))
+        keep.append(buf)
+        opts.encrypt_key = ctypes.cast(buf, c_void_p)
+        opts.encrypt_key_size = len(encrypt_key)
+    opts._keep = keep
+    return opts
 _lib.keel_subscribe.argtypes = [c_void_p, c_void_p, c_size_t, POINTER(c_uint64)]
 _lib.keel_subscribe.restype = c_int
 _lib.keel_subscriber_destroy.argtypes = [c_void_p]
@@ -73,9 +130,18 @@ def abi_version() -> int:
 
 
 class Publisher:
-    def __init__(self, name: str, payload_bytes: int, depth: int = 4, delivery: int = 1):
+    def __init__(self, name: str, payload_bytes: int, depth: int = 4, delivery: int = 1,
+                 notify: int = 0, auth: int = 0, integrity: int = 0, encrypt: int = 0,
+                 auth_key=None, encrypt_key=None, header: int = 0):
         handle = c_void_p()
-        rc = _lib.keel_publisher_create(name.encode(), payload_bytes, depth, delivery, handle)
+        if notify or auth or integrity or encrypt or header or auth_key or encrypt_key:
+            opts = _make_options(name, payload_bytes, depth, delivery, notify, auth, integrity,
+                                 encrypt, auth_key, encrypt_key, header)
+            self._opts = opts
+            self._name = opts.name
+            rc = _lib.keel_publisher_create_v2(ctypes.byref(opts), handle)
+        else:
+            rc = _lib.keel_publisher_create(name.encode(), payload_bytes, depth, delivery, handle)
         if rc != 0:
             raise RuntimeError(f"publisher create failed: {rc}")
         self._handle = handle
@@ -112,9 +178,18 @@ class Publisher:
 
 
 class Subscriber:
-    def __init__(self, name: str, payload_bytes: int, depth: int = 4, delivery: int = 1):
+    def __init__(self, name: str, payload_bytes: int, depth: int = 4, delivery: int = 1,
+                 notify: int = 0, auth: int = 0, integrity: int = 0, encrypt: int = 0,
+                 auth_key=None, encrypt_key=None, header: int = 0):
         handle = c_void_p()
-        rc = _lib.keel_subscriber_open(name.encode(), payload_bytes, depth, delivery, handle)
+        if notify or auth or integrity or encrypt or header or auth_key or encrypt_key:
+            opts = _make_options(name, payload_bytes, depth, delivery, notify, auth, integrity,
+                                 encrypt, auth_key, encrypt_key, header)
+            self._opts = opts
+            self._name = opts.name
+            rc = _lib.keel_subscriber_open_v2(ctypes.byref(opts), handle)
+        else:
+            rc = _lib.keel_subscriber_open(name.encode(), payload_bytes, depth, delivery, handle)
         if rc != 0:
             raise RuntimeError(f"subscriber open failed: {rc}")
         self._handle = handle
@@ -136,6 +211,9 @@ class Subscriber:
         if rc < 0:
             return None
         return data, int(length.value), int(seq.value)
+
+    def wait(self, timeout_ns: int = 0) -> bool:
+        return _lib.keel_subscriber_wait(self._handle, timeout_ns) == 0
 
     def release(self) -> None:
         _lib.keel_subscriber_release(self._handle)

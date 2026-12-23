@@ -82,19 +82,20 @@
 | 74 | [「测试没跑，ctest 却报通过」](74-silent-pass.md) | 三类"没跑"（环境 skip / 前置失败 / 判据没执行）为什么在日志里长得一样、统一用什么约定判，以及 5 处修复：跳过要写出 need/free 与"本次什么都没验证"、建段失败要按 errno 归因、汇总要单列 skip 数 | 已验证 | Linux（x86-64，16 核） |
 | 75 | [三个「代码落了、没汇报」的 agent：交付审计](75-audit-orphans.md) | `manyfix` / `capidw` / `dslkeys` 三份孤儿交付的逐项实测：`many` 的 error 级拒绝（含 1 发布者与 YAML 路径）、`struct_size` 老尺寸不越界的 `PROT_NONE` 取证、行式 DSL 的 `auth`/`integrity` 与 `doctor` 按后缀读 YAML；以及最关键的一条——`cli_test.sh` 不在 ctest 却已红 2 项，所以「76/76 全绿」不覆盖本轮的行为证据 | 已验证（纯审计，未改代码） | Linux（x86-64，16 核） |
 | 76 | [RTPS 最小子集：Header + DATA](76-rtps.md) | 线格式仍在 `rtps.h`。会话（SEDP、可靠、分片、inline QoS）在 `keel_net`，本机回环见 `gap_d_test`；对端缺席时跳过，见 [80](80-interop.md) | 部分验证 | Linux（x86-64） |
-| 77 | [Jetson 上复验 80 项（aarch64 零失败）](77-arm-verify.md) | 整树 92 target 零警告；全量 ctest **80/80**（276.48 s）；rtps 字节序、sched_setattr syscall 号、布局指纹在 aarch64 上的实测；唯一覆盖缺口：无 CAP_SYS_NICE，DL 生效路径 2 项 skip |
+| 77 | [Jetson 上复验 80 项（aarch64 零失败）](77-arm-verify.md) | 整树 92 target 零警告；全量 ctest **80/80**（276.48 s）；rtps 字节序、sched_setattr syscall 号、布局指纹在 aarch64 上的实测；唯一覆盖缺口：无 CAP_SYS_NICE，DL 生效路径 2 项 skip | 部分验证 | Linux（aarch64，Jetson） |
 | 80 | [互通对打](80-interop.md) | UDP、QUIC 回环、可选 RDMA、RTPS、ROS 2 桥和 SOME/IP。没有 DDS 二进制或 RDMA 设备时退出 77 | 部分验证 | Linux（x86-64 / aarch64） |
 | 78 | [RK3588 离线：本轮未复验](78-rk3588-verify.md) | 板子 `172.30.3.55` 掉线的三条独立证据与三组对照（含 `10:21` 的推送残留旁证），以及"板子不在时还能做什么"：GCC 11.4 兼容性静态审查（C++20 语法/头文件 0 处、32 条 `offsetof` 进 `constexpr`、`SCHED_DEADLINE` 在 glibc 2.35 确有、浮点 `charconv` 仍是唯一硬门槛）、11 项 11.4↔13.3 差异的"静态可判 / 只能上机"四列判据、最低编译器要求未变，以及板子回来即可照抄的七步复验命令 | 未验证（板子离线，构建与 ctest 一项未跑） | Linux（aarch64，RK3588） |
 | 79 | [当前方案对照](79-scheme-choices.md) | 按今天的代码列出大模块、小功能与策略的具体方案。§6 已按落地情况改写；iceoryx2 记为已决定移除 | 部分验证 | Linux（x86-64 / aarch64） |
-| 79 | [API 契约漂移审计](79-audit-api.md) | U-nn 逐条对账；结构体字段、错误码表、函数签名 |
-| 81 | [跨文档矛盾审计](81-audit-conflicts.md) | 10 个主题级矛盾，逐条判谁对 |
-| 83 | [测试覆盖缺口审计](83-audit-tests.md) | 63 头映射、错误码触发、在册与不在册 |
-| 84 | [数字一致性审计](84-audit-numbers.md) | 真值表 + 88 条不一致（过期 56 / 快照 28） |
-| 86 | [跨层契约审计](86-audit-contracts.md) | 四层检查项矩阵；层间空隙 4 处 |
-| 87 | [声明与证据审计](87-audit-claims.md) | A/B/C/D 分类；C 类会腐烂，D 类 8 条 |
-| 88 | [构建与脚本审计](88-audit-build.md) | target 对账、CMake 选项、门禁可失败性 |
-| 89 | [缺口关闭记录](89-gap-close.md) | 2026-12-22 正确性、产品接线、能力子集与本轮测量；未测项保持未测 |
+| 79 | [API 契约漂移审计](79-audit-api.md) | U-nn 逐条对账；结构体字段、错误码表、函数签名 | 未验证 | Linux（x86-64 / aarch64） |
+| 81 | [跨文档矛盾审计](81-audit-conflicts.md) | 10 个主题级矛盾，逐条判谁对 | 未验证 | Linux（x86-64） |
+| 83 | [测试覆盖缺口审计](83-audit-tests.md) | 63 头映射、错误码触发、在册与不在册 | 未验证 | Linux（x86-64） |
+| 84 | [数字一致性审计](84-audit-numbers.md) | 真值表 + 88 条不一致（过期 56 / 快照 28） | 未验证 | Linux（x86-64） |
+| 86 | [跨层契约审计](86-audit-contracts.md) | 四层检查项矩阵；层间空隙 4 处 | 未验证 | Linux（x86-64） |
+| 87 | [声明与证据审计](87-audit-claims.md) | A/B/C/D 分类；C 类会腐烂，D 类 8 条 | 未验证 | Linux（x86-64） |
+| 88 | [构建与脚本审计](88-audit-build.md) | target 对账、CMake 选项、门禁可失败性 | 未验证 | Linux（x86-64） |
+| 89 | [缺口关闭记录](89-gap-close.md) | 2026-12-22 正确性、产品接线、能力子集与本轮测量；未测项保持未测 | 部分验证 | Linux（x86-64 / aarch64） |
 | 90 | [剩余 P0/P1 与性能](90-p0p1-perf.md) | 2026-12-23 剩余缺口、跨机默认 AEAD、加密/PHC/RPC 与对打绑核；未测项保持未测 | 部分验证 | Linux（x86-64 / aarch64） |
+| 91 | [v0.1.0 发布说明](91-release-v0.1.0.md) | 首个对外版本：功能、本版修掉的缺陷、已知缺口、性能判定与升级注意 | 部分验证 | Linux（x86-64 / aarch64） |
 
 > 表里的篇数不写死：`ls docs/*.md | wc -l` 的当前值就是总篇数（含本文件）。
 > 机械校验：`python tools/check_docs.py .` 报出的 `BROKEN LINK` 为 0 即代表本表没有
@@ -158,7 +159,7 @@ aarch64 各跑一遍验证，但尾延迟、端到端可声明、可认证性三
 
 | 会过期的量 | 唯一来源 | 当前值（写这份索引时） |
 |---|---|---|
-| ctest 用例数、通过数 | `bash scripts/build_linux.sh` 的 ctest 汇总行 | 2026-12-23：x86 **106/106**（ctest 311.16 s）；RK3588 **106/106**（378.25 s）；Jetson **106/106**（321.71 s）。环境不满足的项记 skip，不算通过 |
+| ctest 用例数、通过数 | `bash scripts/build_linux.sh` 的 ctest 汇总行 | 2026-12-23 三机全量见 [90](90-p0p1-perf.md)；同日冻结后 x86 冒烟见 [91](91-release-v0.1.0.md)。环境不满足的项记 skip，不算通过 |
 | 公开头文件数 | `bash scripts/check_headers.sh` 的末行 | 66 个（2026-12-22 x86 复测 `OK: 66 个公开头文件全部自包含可编译`；`detail/`、`test/`、`*_impl.h` 按脚本规则排除） |
 | 指标目录（31 项）与目标值 | `python tools/check_metrics.py --summary .` | 31 项 |
 | 台账记录数、PASS/FAIL 分布 | `python tools/check_measured.py .` | 以该命令末行为准（2026-12-23 补测后为 101 measurements + 23 supporting） |

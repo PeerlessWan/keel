@@ -155,6 +155,7 @@
 #include "keel/deployment.h"
 #include "keel/hsm.h"
 #include "keel/discovery.h"
+#include "keel/merger.h"
 #include "keel/health.h"
 #include "keel/idl.h"
 #include "keel/metrics.h"
@@ -650,6 +651,50 @@ inline ChannelOptions ChannelOptionsFrom(const deploy::ChannelSpec& channel,
     return options;
 }
 
+inline bool IsMergeSource(const deploy::GraphSpec& spec, const std::string& name) {
+    for (const deploy::ChannelSpec& channel : spec.channels) {
+        for (const std::string& source : channel.merge_from) {
+            if (source == name) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+inline std::string MergeOwnerProcess(const deploy::GraphSpec& spec,
+                                     const deploy::ChannelSpec& channel) {
+    for (const deploy::ComponentSpec& component : spec.components) {
+        for (const std::string& input : component.inputs) {
+            if (input == channel.name) {
+                return component.process;
+            }
+        }
+    }
+    for (const std::string& source : channel.merge_from) {
+        for (const deploy::ComponentSpec& component : spec.components) {
+            for (const std::string& output : component.outputs) {
+                if (output == source) {
+                    return component.process;
+                }
+            }
+        }
+    }
+    return spec.components.empty() ? std::string() : spec.components.front().process;
+}
+
+inline ChannelOptions ChannelOptionsFromGraph(const deploy::GraphSpec& spec,
+                                              const deploy::ChannelSpec& channel,
+                                              const AuthKeyring* keys = nullptr,
+                                              uint64_t chain_deadline_ns = 0,
+                                              uint32_t clock_id = 0) {
+    ChannelOptions options = ChannelOptionsFrom(channel, keys, chain_deadline_ns, clock_id);
+    if (IsMergeSource(spec, channel.name)) {
+        options.max_subscribers += 1;
+    }
+    return options;
+}
+
 /// GraphSpec.services -> ServiceOptions 的**唯一**推导函数（与 ChannelOptionsFrom
 /// 同一套"部署层是唯一事实来源"的规则）。
 ///
@@ -1129,6 +1174,10 @@ public:
 
     /// 本进程持有的发布端（组件输出，或 udp 入站代理）。没有则 nullptr。
     Publisher* publisher(const char* channel);
+
+    /// 本进程持有的 Merger 跑一轮。没有汇聚时返回 0。
+    size_t PollMergers();
+    bool has_mergers() const;
 
     /// 本进程的参数集。所有 ComponentContext::Params() 返回同一个对象。
     ParamSet& Params();
@@ -1808,6 +1857,7 @@ struct Context::Impl {
     std::vector<std::unique_ptr<Subscriber>> subscribers;
     // 服务端：只包含"server 组件属于本进程"的服务。规范化服务名 -> 服务端。
     std::map<std::string, std::unique_ptr<ServiceServer>> service_servers;
+    std::vector<Merger> mergers;
     // 客户端：**每个组件、每条服务一个**。ServiceClient::Open 抢一个槽位，两个组件
     // 共享一个实例会互相偷响应（ServiceClient 非线程安全）；槽位语义也要求一组件一个。
     std::map<std::string, std::map<std::string, std::unique_ptr<ServiceClient>>> service_clients;
@@ -1871,6 +1921,21 @@ inline Publisher* Context::publisher(const char* channel) {
     }
     const auto found = impl_->publishers.find(channel);
     return found == impl_->publishers.end() ? nullptr : found->second.get();
+}
+
+inline size_t Context::PollMergers() {
+    if (impl_ == nullptr) {
+        return 0;
+    }
+    size_t merged = 0;
+    for (Merger& merger : impl_->mergers) {
+        merged += merger.Poll();
+    }
+    return merged;
+}
+
+inline bool Context::has_mergers() const {
+    return impl_ != nullptr && !impl_->mergers.empty();
 }
 
 inline ParamSet& Context::Params() {
@@ -2232,8 +2297,8 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
             continue;
         }
 
-        const ChannelOptions options = ChannelOptionsFrom(
-            channel, context_options.auth_keys, spec.chain_deadline_ns,
+        const ChannelOptions options = ChannelOptionsFromGraph(
+            spec, channel, context_options.auth_keys, spec.chain_deadline_ns,
             spec.time_base == "tai" ? 2u : 0u);
         std::string reason;
         auto publisher = Publisher::Create(options, RecoveryPolicy::kReclaimDeadWriter, &reason);
@@ -2272,8 +2337,9 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
                 continue;
             }
             const ChannelOptions options =
-                ChannelOptionsFrom(spec.channels[channel_it->second], context_options.auth_keys,
-                                   spec.chain_deadline_ns, spec.time_base == "tai" ? 2u : 0u);
+                ChannelOptionsFromGraph(spec, spec.channels[channel_it->second],
+                                        context_options.auth_keys, spec.chain_deadline_ns,
+                                        spec.time_base == "tai" ? 2u : 0u);
             std::string reason;
             auto publisher = Publisher::Create(options, RecoveryPolicy::kReclaimDeadWriter, &reason);
             if (!publisher.has_value()) {
@@ -2288,6 +2354,76 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
             }
             impl->publishers.emplace(name, std::make_unique<Publisher>(std::move(*publisher)));
         }
+    }
+
+    // ---- 4.4 merge_from：本进程拥有的汇聚输出由 Merger 建段 --------------------
+    for (const deploy::ChannelSpec& channel : spec.channels) {
+        if (channel.merge_from.empty()) {
+            continue;
+        }
+        if (MergeOwnerProcess(spec, channel) != process) {
+            continue;
+        }
+        const auto source_it = channel_index.find(channel.merge_from.front());
+        if (source_it == channel_index.end()) {
+            continue;
+        }
+        MergerOptions mopts;
+        mopts.output_channel = channel.name;
+        mopts.payload_bytes = spec.channels[source_it->second].payload_bytes;
+        mopts.depth = deploy::RoundUpPow2(channel.history);
+        mopts.max_subscribers = deploy::EffectiveReaders(channel);
+        if (channel.delivery == deploy::Delivery::kQueue) {
+            mopts.delivery = Delivery::kQueue;
+        } else if (channel.delivery == deploy::Delivery::kDropOldest) {
+            mopts.delivery = Delivery::kDropOldest;
+        } else {
+            mopts.delivery = Delivery::kLatest;
+        }
+        mopts.output_layout = ChannelOptionsFromGraph(
+            spec, channel, context_options.auth_keys, spec.chain_deadline_ns,
+            spec.time_base == "tai" ? 2u : 0u);
+        auto merger = Merger::Create(mopts);
+        if (!merger.has_value()) {
+            diagnostics.push_back(context_detail::Error(
+                "E_CONTEXT_MERGER", "通道 \"" + channel.name + "\" 的 Merger 配置非法"));
+            if (error != nullptr) {
+                *error = deploy::Format(diagnostics) + context_detail::AvailableSummary(spec);
+            }
+            return std::nullopt;
+        }
+        for (const std::string& source : channel.merge_from) {
+            const auto src = channel_index.find(source);
+            if (src == channel_index.end()) {
+                continue;
+            }
+            ChannelOptions in_opts = ChannelOptionsFromGraph(
+                spec, spec.channels[src->second], context_options.auth_keys, spec.chain_deadline_ns,
+                spec.time_base == "tai" ? 2u : 0u);
+            if (!merger->AddInput(source, in_opts)) {
+                diagnostics.push_back(context_detail::Error(
+                    "E_CONTEXT_MERGER",
+                    "通道 \"" + channel.name + "\" 无法接入汇聚输入 \"" + source +
+                        "\"（输入段可能尚未由对端进程建好）"));
+                if (error != nullptr) {
+                    *error = deploy::Format(diagnostics) + context_detail::AvailableSummary(spec);
+                }
+                return std::nullopt;
+            }
+        }
+        merger->Poll();
+        if (!merger->output_ready()) {
+            diagnostics.push_back(context_detail::Error(
+                "E_CONTEXT_MERGER", "通道 \"" + channel.name + "\" 的 Merger 未能建立输出段"));
+            if (error != nullptr) {
+                *error = deploy::Format(diagnostics) + context_detail::AvailableSummary(spec);
+            }
+            return std::nullopt;
+        }
+        if (context_options.discovery != nullptr) {
+            context_options.discovery->Register(disc::FromOptions(merger->output_options()));
+        }
+        impl->mergers.push_back(std::move(*merger));
     }
 
     // ---- 4.5 服务：先建本进程的服务端，再打开本进程的客户端 --------------------
@@ -2420,9 +2556,9 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
                 continue;  // Validate 已报 E_UNKNOWN_CHANNEL，这里到不了
             }
             const deploy::ChannelSpec& channel = spec.channels[channel_it->second];
-            const ChannelOptions options = ChannelOptionsFrom(
-            channel, context_options.auth_keys, spec.chain_deadline_ns,
-            spec.time_base == "tai" ? 2u : 0u);
+            const ChannelOptions options = ChannelOptionsFromGraph(
+                spec, channel, context_options.auth_keys, spec.chain_deadline_ns,
+                spec.time_base == "tai" ? 2u : 0u);
             std::string reason;
             auto subscriber = Subscriber::Open(options, &reason);
             if (!subscriber.has_value() && context_options.discovery != nullptr) {

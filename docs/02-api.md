@@ -1,6 +1,6 @@
 # 02 · 核心 API
 
-> 平台：Linux（x86-64 / aarch64）。验证状态：已验证。最后同步：2026-12-17。
+> 平台：Linux（x86-64 / aarch64）。验证状态：已验证。最后同步：2026-12-23。
 
 > **本文档与代码的同步状态：2026-12-15，以 `include/keel/` 为准。**
 >
@@ -11,7 +11,7 @@
 > - 设计稿完全没提、实现里已存在的重要接口，收进 [§15 实现新增](#15-实现新增草案未提的接口)。
 > - 每一条的对照依据、三类统计与设计稿内部矛盾见 [25 API 漂移报告](25-api-drift.md)。
 >
-> **快照边界**：逐条对照的基准是 2026-12-15 15:50 的 `include/keel/`（21 个头文件）。此后工作区继续新增了 `qos.h`、`service.h`、`capi_param.h`、`budget.h`、`fault.h`、`merger.h`、`pal/rt.h`、`test/leak.h`、`context.h`、`supervisor.h`、`cdr.h`、`graph.h`（2026-12-17 起还有 `yaml.h`、`rtps.h`、`channel.h` 的认证/完整性开关等；`include/keel/` 下共 47 个 `.h`，其中 **44 个**是 `bash scripts/check_headers.sh` 认定的公开头）以及 `tools/gen_idl.cc`、`tools/keel_cli.cc`。它们登记在 [§19](#19-快照后新增的模块)，**不入** 42 条设计账本（账本针对设计稿的接口名，这些文件用的是另一套接口名）。
+> **快照边界**：逐条对照的基准是 2026-12-15 15:50 的 `include/keel/`（21 个头文件）。此后新增的头文件与工具登记在 [§19](#19-快照后新增的模块)，**不入** 42 条设计账本。公开头个数以 `bash scripts/check_headers.sh` 末行为准，不要把历史快照里的 33 / 44 当成当前值。v0.1.0 的发现表、C ABI 与 AEAD 以本节后续修订和 [91](91-release-v0.1.0.md) 为准。
 
 | 项 | 数量 |
 |---|---|
@@ -290,6 +290,9 @@ struct ChannelOptions {
     size_t max_subscribers = 4;  // 读者槽位上限
     Delivery delivery = Delivery::kLatest;
     uint64_t lease_timeout_ns = 200ull * 1000 * 1000;  // 读者失联判定
+    // 其后还有 auth / integrity / header / notify / encrypt 等字段，完整签名以
+    // include/keel/channel.h 与 docs/23-api-reference.md 为准。encrypt 是
+    // ChaCha20-Poly1305，与 Loan、帧认证互斥。
 };
 ```
 
@@ -1578,6 +1581,8 @@ struct ChannelInfo {
     bool hugepage = false;
     int auth = 0;  // 0 = none, 1 = mac32, 2 = mac64；密钥不进发现表
     bool auth_key_id = false;
+    bool notify = false;
+    bool encrypt = false;  // 密钥不进发现表
 };
 
 inline ChannelInfo FromOptions(const keel::ChannelOptions& opts, uint64_t publisher_pid = 0);
@@ -1614,7 +1619,7 @@ public:
 - 崩溃容忍是显式设计：写者死在 `Register` 中段 → 槽位停在 `reserved`，读者跳过，`Reap` 在 `max(kClaimGraceNs=5s, max_silence_ns)` 后回收；死在 `committed` → 心跳停止后回收。
 - 析构**不** unlink 段（别的进程还在用），最后一个进程显式 `Destroy()`。
 - `Verify` 交叉校验注册表与段头：**段头是权威**，不一致返回 `kStaleRegistry`。
-- 注册表版本是 `kRegistryVersion = 2`。表内带 `slot_bytes`、`header`、`integrity`、`auth` 模式与 `hugepage`。旧版 `keel.disc` 打不开，升级后要先删掉残留段。`keel-cli ls --shm-dir` 只读该目录里的注册表。
+- 注册表版本是 `kRegistryVersion = 3`。表内带 `slot_bytes`、`header`、`integrity`、`auth` 模式、`hugepage`、`notify` 与 `encrypt`。密钥不进表。旧版 `keel.disc` 打不开，升级后要先删掉残留段。`keel-cli ls --shm-dir` 只读该目录里的注册表。
 
 设计稿对应物：无（草案把"类型兼容/QoS 契约"放在加载期，没提运行时发现）。
 
@@ -1670,8 +1675,17 @@ typedef struct keel_channel_options {
     size_t payload_bytes;
     size_t depth;
     size_t max_subscribers;
-    int delivery;  // KEEL_DELIVERY_LATEST / KEEL_DELIVERY_QUEUE
+    int delivery;  // KEEL_DELIVERY_LATEST / KEEL_DELIVERY_QUEUE / DROP_OLDEST
     uint64_t lease_timeout_ns;
+    int header;
+    int notify;
+    int auth;       // 0 = none, 1 = mac32, 2 = mac64
+    int integrity;  // 0 = off, 1 = on
+    int encrypt;    // 0/1
+    const void* auth_key;
+    size_t auth_key_size;
+    const void* encrypt_key;
+    size_t encrypt_key_size;
 } keel_channel_options;
 
 typedef struct keel_stats {
@@ -1697,6 +1711,7 @@ void keel_publisher_destroy(keel_publisher* publisher);
 int keel_subscriber_open(const char* name, size_t payload_bytes, size_t depth,
                          int delivery, keel_subscriber** out);
 int keel_subscriber_open_v2(const keel_channel_options* options, keel_subscriber** out);
+int keel_subscriber_wait(keel_subscriber* subscriber, uint64_t timeout_ns);
 int keel_subscribe(keel_subscriber* subscriber, void* out, size_t out_len, uint64_t* seq);
 int keel_subscriber_borrow(keel_subscriber* subscriber, const void** data, size_t* len,
                            uint64_t* seq);
@@ -1711,6 +1726,8 @@ void keel_subscriber_destroy(keel_subscriber* subscriber);
 - `keel_subscribe` 成功返回 `payload_bytes`（定长槽大小），不是"实际写入长度"。
 - `keel_subscriber_borrow` 同一订阅者一次只能有一笔未归还借用：重复 borrow 或借出期间 subscribe 返回 `KEEL_ERROR_BUSY`。
 - `keel_stats.dropped` 只对 latest 通道有意义（按 seq 间隔算被覆盖跳过的帧）；queue 通道恒 0；torn 单独计。
+- 旧调用方的 `struct_size` 若只覆盖到 `lease_timeout_ns` 或 `header`，追加字段按 0 / NULL，行为与追加前一致。`auth` / `encrypt` 打开但缺钥时创建失败。
+- `keel_subscriber_wait`：有未读帧或被唤醒返回 `KEEL_OK`；超时仍无数据返回 `KEEL_ERROR_EMPTY`。`timeout_ns == 0` 只探测一次。
 
 ### 12.3 运行时面（`capi_runtime.h`）⚠
 
@@ -1961,7 +1978,7 @@ Q3、Q5、Q6 建议提回评审：不是"实现没跟上"，而是"实现选了�
 
 ## 19. 快照后新增的模块
 
-§1–§18 的逐条对照以 **2026-12-15 15:50** 的 `include/keel/` 为快照（21 个头文件）。此后工作区新增了 12 个头文件与若干工具（当前共 33 个头文件）。它们**不改变** 42 条设计账本的分类（账本问的是设计稿里那些接口名在不在），但必须登记，否则读者会以为 `Qos`、服务、参数 C ABI、`Context`、`Supervisor`、CDR 与组件图调度根本不存在。
+§1–§18 的逐条对照以 **2026-12-15 15:50** 的 `include/keel/` 为快照（21 个头文件）。此后新增的头文件与工具**不改变** 42 条设计账本的分类（账本问的是设计稿里那些接口名在不在），但必须登记，否则读者会以为 `Qos`、服务、参数 C ABI、`Context`、`Supervisor`、CDR 与组件图调度根本不存在。公开头个数以 `bash scripts/check_headers.sh` 为准；下文表格不是完整清单。v0.1.0 新增 `aead.h`（ChaCha20-Poly1305）。
 
 | 文件 | 提供什么 | 与设计稿的关系 |
 |---|---|---|
@@ -1970,7 +1987,8 @@ Q3、Q5、Q6 建议提回评审：不是"实现没跟上"，而是"实现选了�
 | `capi_param.h` | `keel_paramset_create/declare/get/contains/begin/txn_set/txn_commit/txn_abort/txn_error/version/destroy`、`keel_config_parse` | 设计稿 §9 的 `keel_param_get_double` 以"参数集句柄 + 事务"形态落地，见 §12.4 |
 | `budget.h` | `ResourceBudget`/`ChannelCost`/`ProcessCost`、`Compute(const deploy::GraphSpec&)`、`Check(budget, memory_limit_bytes, ...)` | 核算**内存/CPU** 预算（段大小、载荷、读者页），不是设计稿的**延迟**预算（U-16 仍成立） |
 | `fault.h` | `FaultKind`/`FaultSpec`/`Injector`/`Preset(name)`：丢帧、重复、乱序、翻位、发布失败、延迟注入 | 设计稿 §12.2 只列了反模式，没有故障注入 API；属实现新增 |
-| `merger.h` | `MergerOptions`、`Merger::Create/AddInput/Poll`、`Stats{merged, unpaired, skipped}`：多路按时间戳配对合并成一路 | 设计稿没有；属实现新增（多传感器时间对齐） |
+| `merger.h` | `MergerOptions`、`Merger::Create/AddInput/Poll`、`Stats{merged, unpaired, skipped}`：多路按时间戳配对合并成一路 | 设计稿没有；属实现新增（多传感器时间对齐）。YAML `merge_from` 由运行期装配 |
+| `aead.h` | ChaCha20-Poly1305：`Seal` / `Open`，Channel `encrypt` 与 UDP 中继共用 | 设计稿没有；属实现新增。核心不链接 OpenSSL |
 | `pal/rt.h` | `RtConfig`/`RtStatus`、`LockProcessMemory`、`LockMemoryRange`、`SetCurrentThreadName`、`EnableHighResolutionTimers`、`IsCurrentThreadOnCore` | 把 `scheduler.h` 里"尽力绑核/提优先级"做成可复用 PAL，并补 `mlock`/线程名/定时器分辨率 |
 | `test/leak.h` | 堆/句柄/段泄漏探针（`TakeHeapMark`/`MeasureSince`/`WatchSegment`/`OpenSegmentCount`） | 测试基础设施，不是产品 API |
 | `context.h` | `Context::Build/For/Params/service_server`、`ComponentContext{Publish,Subscribe,Call,Loan,Get<T>,ReportHealth,Counter,Gauge,Histogram,ShouldAbort,Params,NowNs,ComponentName,LastError,AccessErrors}`、`PortAccess`、`ChannelOptionsFrom`/`ServiceOptionsFrom`、`ContextCallResult`、`ContextError` 段 | **部分实现**设计稿 §2 的 `Context`（U-05）：部署图到通道/服务的绑定、Build 期校验，外加 `Call`/`Get<T>`/`Loan`/`ShouldAbort`/`ReportHealth`/`Counter`/`Gauge`/`Histogram`；仍没有 `Config`；见 [27](27-context.md) |

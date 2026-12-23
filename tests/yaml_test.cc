@@ -1374,6 +1374,50 @@ void TestChannelAuthAndIntegrity() {
 // 两个键必须与 `policy: deadline` 同时出现，且 runtime ∈ [1024 ns, period]。这里按
 // "合法 / 缺参数 / 冲突 / 越界 / 类型错 / 不写" 六类钉住 YAML 层的判据与行列号，再
 // 把合法用例一路推到 `ToScheduleConfig`（调度层实际吃的结构）。
+void TestMergeFromYaml() {
+    const DeploymentResult parsed = ParseDeployment(JoinLines({
+        "channels:",
+        "  - name: lidar",
+        "    payload_bytes: 64",
+        "    history: 4",
+        "    delivery: queue",
+        "    subscribers: 2",
+        "  - name: camera",
+        "    payload_bytes: 64",
+        "    history: 4",
+        "    delivery: queue",
+        "    subscribers: 2",
+        "  - name: fused",
+        "    payload_bytes: 144",
+        "    history: 4",
+        "    delivery: latest",
+        "    subscribers: 1",
+        "    merge_from: [lidar, camera]",
+        "components:",
+        "  - name: lidar_pub",
+        "    process: ecu",
+        "    outputs: [lidar]",
+        "    period_ms: 10",
+        "    wcet_us: 100",
+        "  - name: camera_pub",
+        "    process: ecu",
+        "    outputs: [camera]",
+        "    period_ms: 10",
+        "    wcet_us: 100",
+        "  - name: fusion",
+        "    process: ecu",
+        "    inputs: [fused]",
+        "    period_ms: 10",
+        "    wcet_us: 100",
+    }));
+    ExpectDeployOk(parsed, __LINE__);
+    if (parsed.ok && parsed.deployment.graph.channels.size() == 3) {
+        CHECK(parsed.deployment.graph.channels[2].merge_from.size() == 2);
+        CHECK(parsed.deployment.graph.channels[2].merge_from[0] == "lidar");
+        CHECK(!keel::deploy::HasError(keel::deploy::Validate(parsed.deployment.graph)));
+    }
+}
+
 void TestExecutorDeadlineBandwidth() {
     // ---- (1) 合法：runtime=200 µs / period=1 ms（隐式 deadline = period）--------
     const DeploymentResult valid = ParseDeployment(JoinLines({
@@ -1614,6 +1658,7 @@ int main() {
     Run("ParseDeploymentYaml API", TestParseDeploymentYamlApi);
     Run("多错误一次报全", TestMultipleErrors);
     Run("通道 auth / integrity", TestChannelAuthAndIntegrity);
+    Run("merge_from 解析与校验", TestMergeFromYaml);
     Run("执行器 policy: deadline 带宽", TestExecutorDeadlineBandwidth);
     std::printf("检查 %d 项，失败 %d 项\n", g_checks, g_failures);
     if (g_failures == 0) {

@@ -40,7 +40,7 @@ bash scripts/gate_all.sh             # 三台测试机依次跑 --fast，汇总�
 |---|---|---|
 | `build` | `cmake -DCMAKE_BUILD_TYPE=Release -DKEEL_WERROR=ON` + `cmake --build` | `build/gate/build.log` |
 | `exe` | 用 `cmake --target help` 枚举被编译的目标，按各自 `link.txt` 找产物：可执行文件不存在/不可执行即 FAIL，库只要求存在；"只建不测"的目标记 WARN | `build/gate/exe.log` |
-| `headers` | `scripts/check_headers.sh`：44 个公开头文件逐个 `g++ -fsyntax-only`（默认 16 路并行） | `build/gate/headers.log` |
+| `headers` | `scripts/check_headers.sh`：公开头文件逐个 `g++ -fsyntax-only`（个数以该命令末行为准；默认 16 路并行） | `build/gate/headers.log` |
 | `format` | `clang-format --dry-run --Werror --style=file` 检查同一批 44 个头文件；**没装 clang-format 记 SKIP** | `build/gate/format.log` |
 | `ctest` | `ctest --output-on-failure --no-tests=error`（`--fast` 时 `-L fast`） | `build/gate/ctest.log` |
 | `asan` | Debug + `-fsanitize=address,undefined`，构建后跑测试 | `build/gate/asan.log` |

@@ -674,6 +674,82 @@ void TestHeaderAuthDiscovery() {
     reg->Destroy();
 }
 
+void TestNotifyEncryptDiscovery() {
+    std::printf("[case] notify encrypt discovery\n");
+    const std::string notify_name = UniqueName("ntf");
+    ChannelOptions notify_opts;
+    notify_opts.name = notify_name;
+    notify_opts.payload_bytes = 32;
+    notify_opts.depth = 4;
+    notify_opts.max_subscribers = 2;
+    notify_opts.notify = true;
+    auto notify_pub = Publisher::Create(notify_opts);
+    CHECK(notify_pub.has_value());
+    auto notify_reg = Registry::OpenOrCreate(UniqueName("ntf_reg"), 8);
+    CHECK(notify_reg != nullptr);
+    if (notify_pub && notify_reg) {
+        const ChannelInfo info = keel::disc::FromOptions(notify_opts);
+        CHECK(info.notify);
+        CHECK(notify_reg->Register(info));
+        const auto found = notify_reg->Find(notify_name);
+        CHECK(found.has_value());
+        if (found) {
+            CHECK(found->notify);
+            auto sub = Subscriber::Open(keel::disc::ToSubscriberOptions(*found));
+            CHECK(sub.has_value());
+            if (sub) {
+                uint8_t payload[32] = {9};
+                CHECK(notify_pub->Publish(payload, sizeof(payload)));
+                CHECK(sub->WaitNotify(100ull * 1000 * 1000));
+                uint8_t out[32] = {};
+                CHECK(sub->Read(out, sizeof(out)) == keel::dp::ReadStatus::kOk);
+                CHECK(out[0] == 9);
+            }
+        }
+        notify_reg->Destroy();
+    }
+
+    const std::string enc_name = UniqueName("enc");
+    uint8_t key[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    ChannelOptions enc_opts;
+    enc_opts.name = enc_name;
+    enc_opts.payload_bytes = 16;
+    enc_opts.depth = 4;
+    enc_opts.max_subscribers = 2;
+    enc_opts.encrypt = true;
+    enc_opts.encrypt_key = reinterpret_cast<const std::byte*>(key);
+    enc_opts.encrypt_key_size = 16;
+    auto enc_pub = Publisher::Create(enc_opts);
+    CHECK(enc_pub.has_value());
+    auto enc_reg = Registry::OpenOrCreate(UniqueName("enc_reg"), 8);
+    CHECK(enc_reg != nullptr);
+    if (enc_pub && enc_reg) {
+        const ChannelInfo info = keel::disc::FromOptions(enc_opts);
+        CHECK(info.encrypt);
+        CHECK(enc_reg->Register(info));
+        const auto found = enc_reg->Find(enc_name);
+        CHECK(found.has_value());
+        if (found) {
+            CHECK(found->encrypt);
+            auto missing = keel::disc::ToSubscriberOptions(*found);
+            CHECK(!Subscriber::Open(missing).has_value());
+            missing.encrypt_key = enc_opts.encrypt_key;
+            missing.encrypt_key_size = 16;
+            auto sub = Subscriber::Open(missing);
+            CHECK(sub.has_value());
+            if (sub) {
+                uint8_t payload[16];
+                std::memset(payload, 0x5A, sizeof(payload));
+                CHECK(enc_pub->Publish(payload, sizeof(payload)));
+                uint8_t out[16] = {};
+                CHECK(sub->Read(out, sizeof(out)) == keel::dp::ReadStatus::kOk);
+                CHECK(std::memcmp(out, payload, sizeof(payload)) == 0);
+            }
+        }
+        enc_reg->Destroy();
+    }
+}
+
 /// 10：发布者进程崩溃后被回收（没有 Unregister，也没有析构）。
 void TestCrashReap(const char* exe) {
     std::printf("[case] crashed publisher reaped\n");
@@ -773,6 +849,7 @@ int RunAll(const char* exe) {
     TestConcurrentWriters(exe);
     TestCrossCheckWithSegment();
     TestHeaderAuthDiscovery();
+    TestNotifyEncryptDiscovery();
     TestCrashReap(exe);
     TestLifecycle();
 

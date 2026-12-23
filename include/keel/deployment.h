@@ -2710,17 +2710,41 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
             names = detail::ComponentNames(graph, pub->second);
         }
         if (!channel.merge_from.empty()) {
-            if (names.size() > 1) {
+            if (!names.empty()) {
                 diagnostics.push_back(detail::Error(
-                    "E_MULTI_PUBLISHER",
-                    "Merger 输出通道 \"" + channel.name + "\" 仍必须单写者"));
+                    "E_MERGE_PUBLISHER",
+                    "汇聚输出通道 \"" + channel.name +
+                        "\" 不能再挂普通发布者（" + detail::Join(names, "、") +
+                        "）：写者只能是 Merger"));
             }
+            size_t source_payload = 0;
+            bool source_payload_set = false;
             for (const std::string& source : channel.merge_from) {
-                if (channel_index.find(source) == channel_index.end()) {
+                const auto source_it = channel_index.find(source);
+                if (source_it == channel_index.end()) {
                     diagnostics.push_back(detail::Error(
                         "E_UNKNOWN_CHANNEL",
                         "通道 \"" + channel.name + "\" 的 merge_from 引用了未声明通道 \"" +
                             source + "\""));
+                    continue;
+                }
+                const size_t payload = graph.channels[source_it->second].payload_bytes;
+                if (!source_payload_set) {
+                    source_payload = payload;
+                    source_payload_set = true;
+                } else if (payload != source_payload) {
+                    diagnostics.push_back(detail::Error(
+                        "E_MERGE_LAYOUT",
+                        "通道 \"" + channel.name + "\" 的 merge_from 输入尺寸不一致"));
+                }
+            }
+            if (source_payload_set) {
+                const size_t expect = 16 + channel.merge_from.size() * source_payload;
+                if (channel.payload_bytes != expect) {
+                    diagnostics.push_back(detail::Error(
+                        "E_MERGE_LAYOUT",
+                        "汇聚输出通道 \"" + channel.name + "\" 的 payload_bytes 必须是 " +
+                            std::to_string(expect) + "（16 + 路数 × 单路尺寸）"));
                 }
             }
             continue;
@@ -2762,7 +2786,15 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
             continue;
         }
         const auto con = consumers.find(channel.name);
-        const size_t consumer_count = con == consumers.end() ? 0 : con->second.size();
+        size_t consumer_count = con == consumers.end() ? 0 : con->second.size();
+        for (const ChannelSpec& other : graph.channels) {
+            for (const std::string& source : other.merge_from) {
+                if (source == channel.name) {
+                    ++consumer_count;
+                    break;
+                }
+            }
+        }
         const size_t capacity = EffectiveReaders(channel);
         if (consumer_count > capacity) {
             diagnostics.push_back(detail::Error(
@@ -2784,7 +2816,10 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
                 continue;
             }
             const auto pub = publishers.find(name);
-            if (pub == publishers.end() || pub->second.empty()) {
+            const auto channel_it = channel_index.find(name);
+            const bool merged = channel_it != channel_index.end() &&
+                                !graph.channels[channel_it->second].merge_from.empty();
+            if (!merged && (pub == publishers.end() || pub->second.empty())) {
                 diagnostics.push_back(detail::Error(
                     "E_NO_PUBLISHER", "组件 \"" + component.name + "\" 的输入通道 \"" + name +
                                           "\" 没有任何组件发布"));
@@ -3370,6 +3405,32 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
             diagnostics.push_back(detail::Error(
                 "E_RPC_CROSS_HOST",
                 "跨机图上的同步 RPC \"" + service.name + "\" 本轮拒绝；同机 RPC 保持可用"));
+        }
+    }
+
+    for (const ServiceSpec& service : graph.services) {
+        if (service.server.empty()) {
+            continue;
+        }
+        const auto server_it = component_index.find(service.server);
+        if (server_it == component_index.end()) {
+            continue;
+        }
+        const std::string& server_process = graph.components[server_it->second].process;
+        for (const std::string& client : service.clients) {
+            const auto client_it = component_index.find(client);
+            if (client_it == component_index.end()) {
+                continue;
+            }
+            const std::string& client_process = graph.components[client_it->second].process;
+            if (!client_process.empty() && !server_process.empty() &&
+                client_process != server_process) {
+                diagnostics.push_back(detail::Error(
+                    "E_GRAPH_CROSS_PROCESS",
+                    "同步 RPC \"" + service.name + "\" 的客户端 \"" + client + "\"（进程 \"" +
+                        client_process + "\"）与服务端 \"" + service.server + "\"（进程 \"" +
+                        server_process + "\"）不在同一进程；跨进程请改用异步请求/响应通道对"));
+            }
         }
     }
 

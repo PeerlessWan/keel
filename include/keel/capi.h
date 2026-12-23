@@ -94,9 +94,10 @@ typedef enum keel_delivery {
 ///
 /// 必须先用 keel_channel_options_init 初始化。`struct_size` 是 ABI 兼容锚点：
 ///   - 小于旧字段末尾（lease_timeout_ns 之后）时返回 KEEL_ERROR_INVALID_ARGUMENT；
-///   - 大于等于旧字段末尾时接受。缺 header 字段时按 0（定长槽）。
+///   - 大于等于旧字段末尾时接受。缺某个追加字段时按 0 / NULL。
 ///
 /// `name` 指向的字符串只需在调用期间有效；create/open 会拷贝它。
+/// 密钥指针不拥有，调用期间必须保持有效；auth/encrypt 打开但缺钥时创建失败。
 typedef struct keel_channel_options {
     size_t struct_size;
     const char* name;
@@ -105,7 +106,15 @@ typedef struct keel_channel_options {
     size_t max_subscribers;
     int delivery;  // KEEL_DELIVERY_LATEST / KEEL_DELIVERY_QUEUE
     uint64_t lease_timeout_ns;
-    int header;  // 0 = 定长槽，1 = 24 B 消息头。旧调用方 struct_size 不含本字段时按 0
+    int header;     // 0 = 定长槽，1 = 24 B 消息头。旧调用方 struct_size 不含本字段时按 0
+    int notify;     // 0/1
+    int auth;       // 0 = none, 1 = mac32, 2 = mac64
+    int integrity;  // 0 = off, 1 = on
+    int encrypt;    // 0/1
+    const void* auth_key;
+    size_t auth_key_size;
+    const void* encrypt_key;
+    size_t encrypt_key_size;
 } keel_channel_options;
 
 /// 订阅侧累计统计。
@@ -165,6 +174,10 @@ KEEL_CAPI_API int keel_subscriber_open(const char* name, size_t payload_bytes, s
 /// max_subscribers / lease_timeout_ns 使用 options 中的值。
 KEEL_CAPI_API int keel_subscriber_open_v2(const keel_channel_options* options,
                                           keel_subscriber** out);
+
+/// 等待订阅端出现未读帧。timeout_ns 为 0 时只探测一次。
+/// 有数据或被唤醒返回 KEEL_OK；超时仍无数据返回 KEEL_ERROR_EMPTY。
+KEEL_CAPI_API int keel_subscriber_wait(keel_subscriber* subscriber, uint64_t timeout_ns);
 
 /// 读取一条消息。out、seq 不能为 NULL，out_len 必须 >= payload_bytes。
 /// 成功返回 payload_bytes（定长槽大小），并写入该帧序号；KEEL_ERROR_EMPTY

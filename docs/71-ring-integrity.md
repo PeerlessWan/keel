@@ -445,7 +445,7 @@ ok    Performance                      # 开/关纳秒表（全文件 3174 check
 | ARM 未实测 | 只有 x86 数字 | `ctest -R ring_integrity_test` 在 Jetson / RK3588 各跑一遍（CRC 走到 `aarch64-crc32`） |
 | 跨版本接管 | v1 / v2 段被 v3 拒绝，需要先删段 | 有持久化需求时再谈迁移；今天的段都是运行期创建的 |
 | 损坏后的动作 | 环只报 `kCorrupt` + 计数，不自动降级 | 由 Supervisor/`corrupt_count()` 的消费者接线（与 F02 的"报警"层同一件事） |
-| C ABI 没有开关 | `keel_channel_options` 没有 integrity 字段（改结构体会破 ABI），C 侧无法开启；`kCorrupt` 已映射成 `KEEL_ERROR_CORRUPT = -13` | 下次 ABI 大版本时加字段；或提供一个 `keel_channel_options_v2` |
+| ~~C ABI 没有开关~~ **已闭环（2026-12-23）** | `keel_channel_options` 按 `struct_size` 向后追加 `integrity`；旧尺寸行为不变。`kCorrupt` 仍映射 `KEEL_ERROR_CORRUPT = -13` | 见 [91](91-release-v0.1.0.md) |
 | `auth` × `integrity` 同开未实测 | 两者设计上正交（认证帧在槽位内、CRC 数组在段尾），`ChannelOptions` 允许同开，但没有组合用例——`channel_auth_test` 只跑 `integrity=kOff`，本测试只跑 `auth=kNone` | 加一个 `auth=mac64 + integrity=kOn` 的端到端用例（正常帧 + 位翻转 + 篡改 tag 三种），放进 `channel_auth_test` 或本测试 |
 
 ---

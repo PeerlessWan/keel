@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **v0.3 可运行内核（Linux）**。用例数与通过数以 `bash scripts/build_linux.sh` 的 `ctest` 汇总行为准。2026-12-23：x86 **106/106**（ctest 311.16 s），RK3588 **106/106**（378.25 s），Jetson **106/106**（321.71 s）。环境不满足的项记 skip。指标判定以 `python tools/check_measured.py .` 为准；本轮测量见 [90](docs/90-p0p1-perf.md)。历史快照：2026-12-22 曾记三台 105/105。结论仍是「功能面测试全过，但有已知未覆盖面」，**不是「零缺陷」** |
+| 状态 | **v0.1.0 可运行内核（Linux）**。发布说明见 [91](docs/91-release-v0.1.0.md) 与 [CHANGELOG.md](CHANGELOG.md)。用例数与通过数以 `bash scripts/build_linux.sh` 的 `ctest` 汇总行为准。2026-12-23 三机全量记录见 [90](docs/90-p0p1-perf.md)；同日功能冻结后的 x86 冒烟见 [91](docs/91-release-v0.1.0.md)。环境不满足的项记 skip。指标判定以 `python tools/check_measured.py .` 为准。结论仍是「功能面可跑，但有已知未覆盖面」，**不是「零缺陷」** |
 | 文档语言 | 中文 |
 | 实现语言 | **C++17**（内核与实时路径）+ 稳定 C ABI（唯一边界）+ **Rust**（工具链与 QM 组件） |
 | 绑定 | C ABI 为唯一稳定边界；`bindings/rust` 与 `bindings/python`（ctypes）包这一层 |
@@ -49,12 +49,12 @@
 |---|---|---|
 | 环形缓冲（SPMC，偏移量布局） | `dp/ring.h` | `ring_test` / `shm_ring_test` / `ring_stress` / `ring_integrity_test`；跨进程 2000 条无损，亿次级读取零违例（不变量见 [15](docs/15-datapath-spec.md)）。**可选的槽位完整性校验**（`Ring(..., integrity=true)`）：每槽 4 B CRC-32C，Loan 在 `Commit` 时算、`Borrow` 照样验，校验失败返回 `ReadStatus::kCorrupt` 并计入 `corrupt_count`；默认关，关掉时热路径与实测字节完全一致，代价与"什么时候该开"的判据见 [71](docs/71-ring-integrity.md) |
 | 共享内存 / 唤醒 / 时钟 / 实时线程 / 进程 | `pal/{shm,notify,clock,rt,process}.h` | `shm_rtt_test` / `wakeup_test` / `clock_test` / `rt_test`；`shm_open`、`sem_*`、`futex` 路径在 x86-64 与 aarch64 上实跑 |
-| 通道 API（含认证 / 完整性两个开关） | `channel.h` | `channel_test`（含布局错配与借用）+ `channel_auth_test` + `ring_integrity_test`；`ChannelOptions::auth`（写端 Seal / 读端 Verify，密钥由 `AuthKeyring` 注入、不进部署图）与 `ChannelOptions::integrity`（槽位 CRC-32C）都参与 Open 阶段的段布局，默认关；API 面见 [02](docs/02-api.md)，决策见 [71](docs/71-ring-integrity.md) / [72](docs/72-channel-auth.md) |
+| 通道 API（含认证 / 完整性 / AEAD） | `channel.h` + `aead.h` | `channel_test`（含布局错配与借用）+ `channel_auth_test` + `ring_integrity_test` + `gap_round2_test`；`auth`（SipHash-2-4）、`integrity`（槽位 CRC-32C）、`encrypt`（ChaCha20-Poly1305）都参与 Open 阶段的段布局，默认关。`encrypt` 与 Loan、帧认证互斥；缺 16 B 密钥 fail-closed。API 面见 [02](docs/02-api.md)，决策见 [71](docs/71-ring-integrity.md) / [72](docs/72-channel-auth.md) / [91](docs/91-release-v0.1.0.md) |
 | **类型化端口层（声明即清单）** | `ports.h` | `ports_test`；`InputPort<T>` / `OutputPort<T>` / `ChannelLoan<T>` 的零拷贝读写、`Frame<T>` 归还语义、Build 期访问清单；`T` 不满足零拷贝条件或 `alignof(T)` 超限时**编译期**拒绝（[27](docs/27-context.md)） |
 | **发布侧零拷贝（Loan）** | `channel.h`（`Publisher::LoanSlot/Commit/Discard`） | `loan_test` + `loan_xproc_test`（fork 双进程、半写窗口、持有者被 SIGKILL 后的回收与恢复）；1 MB 比 `Publish` 快 **738×**、1 KB 慢 **6×**，盈亏平衡 1–64 KB（[26](docs/26-loan.md)） |
-| 多写者汇聚 | `merger.h` | `merger_test` + `coalesce_test`（合并唤醒）；时间对齐窗口，窗口外数据不堆积 |
-| 服务发现 | `discovery.h` | `discovery_test`；跨进程无锁发布协议，硬杀发布者可回收 |
-| 同步服务（RPC） | `service.h` | `service_test`；请求/响应通道对 + 命名信号量；往返延迟见 §7.1 |
+| 多写者汇聚 | `merger.h` | `merger_test` + `merger_deep_test` + `coalesce_test`；时间对齐窗口，窗口外数据不堆积。YAML `merge_from` 由运行期装配 Merger 并 Poll |
+| 服务发现 | `discovery.h` | `discovery_test`；注册表 **v3**，登记 `notify` / `encrypt`（密钥不进表）；订阅端可只凭名字 Open |
+| 同步服务（RPC） | `service.h` | `service_test`；请求/响应通道对 + 命名信号量。同机跨进程同步 `Call()` 由 `E_GRAPH_CROSS_PROCESS` 在加载期拒绝；往返延迟见 §7.1 |
 
 **执行与确定性**
 
@@ -62,10 +62,10 @@
 |---|---|---|
 | 组件模型 + 单线程执行器 | `executor.h` | `pipeline`（三级管线）+ `robot_app` 端到端示例 |
 | **组件依赖图 + 相位调度** | `graph.h` | `graph_test` + `graph_runner_health_test`；相位 = 最长路径深度；环、非整数倍周期、跨进程依赖在加载期拒绝；`GraphRunner` 的挂起检测按 2×period 心跳判据（[28](docs/28-graph.md)、[64](docs/64-runner-health.md)） |
-| **运行期上下文（部署图→通道）** | `context.h` | `context_test` + `context_call_test`（含 fork 双进程）；Build 期一次校验拼写/类型/装配；组件窄接口已补齐：`ctx.Call`（`ContextCallResult`，超时 / 权限 / 尺寸 / 类型与版本四类契约，[27](docs/27-context.md) §2.5、[65](docs/65-service-type.md)）、`Loan`/`Get<T>`/`BorrowFrame`、`ReportHealth`、`Counter`/`Gauge`/`Histogram`、`ShouldAbort`；**仍未校验**的是 `Get<T>` 的字段级布局（`sizeof` 相同、字段换序的类型运行期分不出，[27](docs/27-context.md) §4.4） |
+| **运行期上下文（部署图→通道）** | `context.h` | `context_test` + `context_call_test`；Build 期一次校验拼写/类型/装配。同步 `Call()` 要求服务端与客户端同进程。组件窄接口：`ctx.Call`（超时 / 权限 / 尺寸 / 类型，[27](docs/27-context.md) §2.5、[65](docs/65-service-type.md)）、`Loan`/`Get<T>`/`BorrowFrame`、`ReportHealth`、`Counter`/`Gauge`/`Histogram`、`ShouldAbort`。可选 `ContextOptions.discovery` 接入发现表。**仍未校验**的是 `Get<T>` 的字段级布局（`sizeof` 相同、字段换序的类型运行期分不出，[27](docs/27-context.md) §4.4） |
 | 多线程调度器 | `scheduler.h` | `scheduler_test`；名义 1000 Hz，实测频率与自身 CPU 占用以测试输出为准（Jetson 侧 999.97 Hz 记在台账 `S-SCHED-TICK-ARM`） |
 | **执行器计划（绑核 / 线程预算）** | `executor_plan.h` | `deploy_cores_test` + `sched_attr_test`；`ExecutorSpec → SchedulePlan` 的 `pool` 轮转选核、静态 / Build 期两层校验、创建期线程属性（[59](docs/59-deploy-cores.md)、[66](docs/66-sched-attrs.md)） |
-| **运行期装配（部署图 → 进程）** | `runtime.h` + [`tools/keel_run.cc`](tools/keel_run.cc) | `runtime.h` 是 header-only 装配层（`Assemble`/`Start`/`Stop` 与报告）；`bash scripts/check_headers.sh` 逐个 `g++ -std=c++17 -fsyntax-only` 过 **44 个公开头**（2026-12-17 复测 `OK: 44 个公开头文件全部自包含可编译`；`detail/`、`test/` 与 `*_impl.h` 按规则排除，`dp/ring_impl.h` 是 `ring.h` 末尾的片段、不能单独编）；`tools/keel_run.cc` 的端到端验收在 `tests/keel_run_test.sh`（`--print-plan` 与真跑共用同一份 `BuildLaunchPlan`、`--profile`/`--process`/`--json`、退出码 0/2/3/4/5、`--require-e2e` 帧数相等、SIGINT 优雅停机、跑完 `/dev/shm` 无残留）——2026-12-16 16:2x 的全量**通过**（此前红过：5 项端到端不符）；运维要的那一屏与"停机必须对准发布相位"的理由见 [61](docs/61-keel-run.md) |
+| **运行期装配（部署图 → 进程）** | `runtime.h` + [`tools/keel_run.cc`](tools/keel_run.cc) | `runtime.h` 是 header-only 装配层（`Assemble`/`Start`/`Stop` 与报告）；`bash scripts/check_headers.sh` 逐个 `g++ -std=c++17 -fsyntax-only` 检查公开头（个数以该命令末行为准；`detail/`、`test/` 与 `*_impl.h` 按规则排除，`dp/ring_impl.h` 是 `ring.h` 末尾的片段、不能单独编）；`tools/keel_run.cc` 的端到端验收在 `tests/keel_run_test.sh`（`--print-plan` 与真跑共用同一份 `BuildLaunchPlan`、`--profile`/`--process`/`--json`、退出码 0/2/3/4/5、`--require-e2e` 帧数相等、SIGINT 优雅停机、跑完 `/dev/shm` 无残留）——2026-12-16 16:2x 的全量**通过**（此前红过：5 项端到端不符）；运维要的那一屏与"停机必须对准发布相位"的理由见 [61](docs/61-keel-run.md) |
 | **LET 逻辑执行时间** | `let.h` | `let_test`；注入 0~3L 随机延迟后输出**逐字节相同**，x86 与 aarch64 指纹相同（`0x9ba5f7c9073750b9`，台账 `S-LET`） |
 | **相位锁定读** | `phase.h` | `phase_test`；`PhaseLock` 默认关、自身默认自校准；1 kHz 实测 p99 0.07–0.17 µs、读者 CPU 7.5%（固定 `head=200 µs` 时 15.0%）——单机单次，见 [43](docs/43-phase-lock.md) |
 
@@ -75,7 +75,7 @@
 |---|---|---|
 | E2E 校验（CRC-32C + 序号） | `e2e.h` | `e2e_test`；位翻转全扫；载荷吞吐 x86 **396–424 MB/s**、Jetson **214 MB/s** |
 | **降级链执行器（Supervisor）** | `supervisor.h` + `supervisor_config.h` | `supervisor_test`（含真实时钟与析构路径）；确认窗口防抖、动作超时即升级、逐级 + 静默期恢复；规则可由配置文件声明（[29](docs/29-supervisor.md)） |
-| 部署校验 | `deployment.h` | `deployment_test`；**10 个错误码**，加载期拒绝 |
+| 部署校验 | `deployment.h` | `deployment_test`；错误码以 `deployment.h` 文件头为准，加载期拒绝 |
 | QoS 契约兼容性 | `qos.h` | `qos_test`；**6 个策略**的兼容性判定 |
 | 资源预算 | `budget.h` | `budget_test`；揭示读者页可占段 92.75% |
 | 健康监控 / 看门狗 | `health.h` | `health_test`；回调只在状态边界触发 |
@@ -96,7 +96,7 @@
 | IDL 布局 | `idl.h` + `tools/keel_gen.cc` | `idl_test` + `tests/kidl_test.sh`（生成器端到端 10 步）；布局哈希编译期固定（`Tick 0x17207bc96067a6ea`，跨架构一致） |
 | **CDR 编解码** | `cdr.h` | `cdr_test`；零拷贝 POD ↔ DDS CDR（LE/BE、XCDR1/2），黄金字节逐字节比对；1 KB `Codec` 吞吐 x86-64 **7.3–12.8 GB/s**、aarch64 **8.58 GB/s**（台账 `S-CDR-ARM`，[32](docs/32-cdr.md)） |
 | 对端网关 | `gateway.h` + `gateway_cdr.h` | `gateway_test`（双向路由、统计闭合）+ `gateway_cdr_test`（通道 ↔ 裸 CDR 双向闭环、三尺寸、bool/端序、失败计数、1 KB/64 KB 吞吐；[58](docs/58-gateway-cdr.md)） |
-| **运维 CLI** | [`tools/keel_cli.cc`](tools/keel_cli.cc) | [`tests/cli_test.sh`](tests/cli_test.sh) 端到端跑 6 条命令（`doctor`/`top`/`ls`/`gc`/`analyze`/`graph`）并校验退出码契约；`gc` 是唯一会删文件的；全局 `--json`；构建目标 `keel-cli`，**未进 ctest**（`doctor` 依赖真机能力）。手册 [`tools/keel_cli.md`](tools/keel_cli.md) |
+| **运维 CLI** | [`tools/keel_cli.cc`](tools/keel_cli.cc) | [`tests/cli_test.sh`](tests/cli_test.sh) 已注册为 ctest `cli_test`（fast）；端到端跑 `doctor`/`top`/`ls`/`gc`/`analyze`/`graph` 并校验退出码契约；`gc` 是唯一会删文件的；全局 `--json`。手册 [`tools/keel_cli.md`](tools/keel_cli.md) |
 | 基准回归门禁 | `bench/runner.cc` + `tools/bench_gate.py` | 基线在 x86_64 Linux 上重打（[bench/GATE.md](bench/GATE.md)） |
 | 统一门禁 | `scripts/gate.sh` / `scripts/gate_all.sh` | **九项**检查（`build` / `exe` / `headers` / `format` / `ctest` / `asan` / `xproc` / `bench` / `shm`）；分级、跳过与重试语义见 [44](docs/44-gate.md) |
 | 跨进程套件 | `scripts/xproc.sh` | 一张「跨进程健康度」视图，可切正常/敌意环境（`--env all`）；用例与判据见 [54](docs/54-xproc.md) |
@@ -105,7 +105,7 @@
 
 | 模块 | 文件 | 验证 |
 |---|---|---|
-| 稳定 C ABI | `capi.h` | `capi_test`，C/C++ 双向 |
+| 稳定 C ABI | `capi.h` | `capi_test`，C/C++ 双向。`keel_channel_options` 按 `struct_size` 向后追加 `notify` / `auth` / `integrity` / `encrypt`；另有 `keel_subscriber_wait`。旧 `struct_size` 行为不变 |
 | C ABI（调度/监控） | `capi_runtime.h` | `capi_runtime_test` |
 | C ABI（参数/配置） | `capi_param.h` | `capi_param_abi_test`；事务句柄 + 错误定位 |
 
@@ -234,6 +234,7 @@ E2E 保护、FFI 三维度（空间/时间/通信）、静态内存、双通道�
 
 | 想解决的问题 | 先读 |
 |---|---|
+| 这一版有什么、修了什么、还缺什么 | [91 v0.1.0 发布说明](docs/91-release-v0.1.0.md) · [CHANGELOG.md](CHANGELOG.md) |
 | 这套东西由哪些部分组成、边界在哪 | [01 总体架构](docs/01-architecture.md) |
 | 我要写应用，API 长什么样 | [02 核心 API](docs/02-api.md) · [23 API 参考](docs/23-api-reference.md) · [25 漂移报告](docs/25-api-drift.md) |
 | 它到底快不快、数字可不可信 | [11 指标目录](docs/11-metrics.md) · [39 指标台账口径](docs/39-metrics-ledger.md) · [31 延迟判据](docs/31-latency-criteria.md) |

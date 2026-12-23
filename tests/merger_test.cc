@@ -19,6 +19,8 @@
 
 #include "keel/merger.h"
 #include "keel/channel.h"
+#include "keel/context.h"
+#include "keel/deployment.h"
 #include "keel/dp/ring.h"
 #include "keel/pal/shm.h"
 
@@ -717,6 +719,7 @@ void TestOptionsAndWiring() {
         MakeChannel(UniqueName("val_in"), kPayload, kDepth, kSubs, Delivery::kLatest);
     CHECK(!idle.AddInput(some.name, some));  // 没配输出通道
     CHECK(idle.Poll() == 0);
+    CHECK(!idle.started());
     CHECK(!idle.output_ready());
     CHECK(idle.stats().merged == 0);
 
@@ -867,6 +870,29 @@ void TestQueueInputDoesNotBackPressure() {
     CHECK(CheckMerged(merged, 10000000ull + kSmallDepth * 1000000ull, second));
 }
 
+void TestEmptyPollDoesNotFreeze() {
+    std::printf("[case] empty Poll before AddInput must not freeze the merger\n");
+    auto a = MakeInputPort("empty_a");
+    auto b = MakeInputPort("empty_b");
+    CHECK(a.has_value());
+    CHECK(b.has_value());
+    if (!a.has_value() || !b.has_value()) {
+        return;
+    }
+    auto merger = Merger::Create(MakeMergerOptions("empty_out", kWindowNs));
+    CHECK(merger.has_value());
+    if (!merger.has_value()) {
+        return;
+    }
+    CHECK(merger->Poll() == 0);
+    CHECK(!merger->started());
+    CHECK(merger->AddInput(a->name, a->opts));
+    CHECK(merger->AddInput(b->name, b->opts));
+    CHECK(merger->Poll() == 0);
+    CHECK(merger->started());
+    CHECK(merger->output_ready());
+}
+
 void TestCorruptIsNotEmpty() {
     const std::string in_a = UniqueName("ca");
     const std::string in_b = UniqueName("cb");
@@ -920,6 +946,91 @@ void TestCorruptIsNotEmpty() {
     CHECK(merger->stats().merged == 1);
 }
 
+void TestMergeFromRuntime() {
+    const std::string lidar = UniqueName("rt_lidar");
+    const std::string camera = UniqueName("rt_camera");
+    const std::string fused = UniqueName("rt_fused");
+
+    keel::deploy::ChannelSpec lidar_ch;
+    lidar_ch.name = lidar;
+    lidar_ch.payload_bytes = kPayload;
+    lidar_ch.history = kDepth;
+    lidar_ch.delivery = keel::deploy::Delivery::kQueue;
+    lidar_ch.subscribers = 2;
+    keel::deploy::ChannelSpec camera_ch = lidar_ch;
+    camera_ch.name = camera;
+    keel::deploy::ChannelSpec fused_ch;
+    fused_ch.name = fused;
+    fused_ch.payload_bytes = 16 + 2 * kPayload;
+    fused_ch.history = kDepth;
+    fused_ch.delivery = keel::deploy::Delivery::kLatest;
+    fused_ch.subscribers = 1;
+    fused_ch.merge_from = {lidar, camera};
+
+    keel::deploy::ComponentSpec lidar_pub;
+    lidar_pub.name = "lidar_pub";
+    lidar_pub.process = "ecu";
+    lidar_pub.outputs = {lidar};
+    lidar_pub.period_ms = 10;
+    lidar_pub.wcet_us = 100;
+    keel::deploy::ComponentSpec camera_pub = lidar_pub;
+    camera_pub.name = "camera_pub";
+    camera_pub.outputs = {camera};
+    keel::deploy::ComponentSpec fusion;
+    fusion.name = "fusion";
+    fusion.process = "ecu";
+    fusion.inputs = {fused};
+    fusion.period_ms = 10;
+    fusion.wcet_us = 100;
+
+    keel::deploy::GraphSpec graph;
+    graph.channels = {lidar_ch, camera_ch, fused_ch};
+    graph.components = {lidar_pub, camera_pub, fusion};
+
+    std::string error;
+    auto ctx = keel::Context::Build(graph, "ecu", &error);
+    CHECK(ctx.has_value());
+    if (!ctx.has_value()) {
+        std::printf("    Build failed: %s\n", error.c_str());
+        return;
+    }
+    CHECK(ctx->has_mergers());
+    auto* lidar_comp = ctx->For("lidar_pub");
+    auto* camera_comp = ctx->For("camera_pub");
+    auto* fusion_in = ctx->For("fusion");
+    CHECK(lidar_comp != nullptr);
+    CHECK(camera_comp != nullptr);
+    CHECK(fusion_in != nullptr);
+    if (lidar_comp == nullptr || camera_comp == nullptr || fusion_in == nullptr) {
+        return;
+    }
+    auto* lidar_out = lidar_comp->Publish(lidar.c_str());
+    auto* camera_out = camera_comp->Publish(camera.c_str());
+    CHECK(lidar_out != nullptr);
+    CHECK(camera_out != nullptr);
+    if (lidar_out == nullptr || camera_out == nullptr) {
+        return;
+    }
+
+    uint8_t frame_a[kPayload];
+    uint8_t frame_b[kPayload];
+    MakeFrame(frame_a, kPayload, 1000, 0xA1);
+    MakeFrame(frame_b, kPayload, 1000, 0xB1);
+    CHECK(lidar_out->Publish(frame_a, kPayload));
+    CHECK(camera_out->Publish(frame_b, kPayload));
+    CHECK(ctx->PollMergers() == 1);
+
+    uint8_t merged[16 + 2 * kPayload] = {};
+    auto* sub = fusion_in->Subscribe(fused.c_str());
+    CHECK(sub != nullptr);
+    if (sub == nullptr) {
+        return;
+    }
+    uint64_t seq = 0;
+    CHECK(sub->Read(merged, sizeof(merged), &seq) == ReadStatus::kOk);
+    CHECK(LoadLe64(merged) == 1000);
+}
+
 }  // namespace
 
 int main() {
@@ -932,7 +1043,9 @@ int main() {
     TestOutputIsOrdinaryChannel();
     TestOptionsAndWiring();
     TestQueueInputDoesNotBackPressure();
+    TestEmptyPollDoesNotFreeze();
     TestCorruptIsNotEmpty();
+    TestMergeFromRuntime();
 
     if (g_failures == 0) {
         std::printf("PASS: all merger tests passed\n");

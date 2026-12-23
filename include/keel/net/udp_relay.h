@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "keel/aead.h"
 #include "keel/channel.h"
 #include "keel/deployment.h"
 #include "keel/e2e_auth.h"
@@ -227,15 +228,19 @@ private:
         if (!aead_) {
             return udp_.Send(data, len);
         }
-        if (data == nullptr || len > UdpTransport::kMaxDatagram) {
+        constexpr size_t kOverhead = aead::kNonceSize + aead::kTagSize;
+        if (data == nullptr || len + kOverhead > UdpTransport::kMaxDatagram) {
             return false;
         }
-        std::vector<uint8_t> sealed(len + 8);
-        if (len != 0) {
-            std::memcpy(sealed.data(), data, len);
+        std::vector<uint8_t> sealed(kOverhead + len);
+        uint8_t nonce[aead::kNonceSize];
+        const uint64_t nonce_seq = ++aead_seq_;
+        aead::CounterNonce(nonce_seq, nonce);
+        std::memcpy(sealed.data(), nonce, aead::kNonceSize);
+        if (!aead::Seal(aead_key_, nonce, data, len, sealed.data() + aead::kNonceSize,
+                        sealed.size() - aead::kNonceSize)) {
+            return false;
         }
-        const uint64_t tag = e2e::SipHash24(aead_key_, 16, data, len);
-        std::memcpy(sealed.data() + len, &tag, 8);
         if (!udp_.Send(sealed.data(), sealed.size())) {
             return false;
         }
@@ -330,19 +335,18 @@ private:
     void HandleDatagram(const uint8_t* buf, size_t got) {
         std::vector<uint8_t> opened;
         if (aead_) {
-            if (got < 8) {
+            constexpr size_t kOverhead = aead::kNonceSize + aead::kTagSize;
+            if (got < kOverhead) {
                 ++local_drops_;
                 return;
             }
-            const size_t plain = got - 8;
-            const uint64_t tag = e2e::SipHash24(aead_key_, 16, buf, plain);
-            uint64_t got_tag = 0;
-            std::memcpy(&got_tag, buf + plain, 8);
-            if (got_tag != tag) {
+            const size_t plain = got - kOverhead;
+            opened.resize(plain);
+            if (!aead::Open(aead_key_, buf, buf + aead::kNonceSize, got - aead::kNonceSize,
+                            opened.data(), opened.size())) {
                 ++local_drops_;
                 return;
             }
-            opened.assign(buf, buf + plain);
             buf = opened.data();
             got = plain;
         }
@@ -485,6 +489,7 @@ private:
     uint32_t cwnd_ = 16;
     bool aead_ = false;
     uint8_t aead_key_[16]{};
+    uint64_t aead_seq_ = 0;
     std::vector<std::string> extra_peers_;
     struct Assembly {
         std::string name;

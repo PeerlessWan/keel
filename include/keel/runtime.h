@@ -1009,6 +1009,25 @@ inline std::map<std::string, std::set<std::string>> ProcessDependencies(
                 }
             }
         }
+        if (!channel.merge_from.empty()) {
+            const std::string owner = MergeOwnerProcess(graph, channel);
+            if (!owner.empty()) {
+                for (const std::string& source : channel.merge_from) {
+                    for (const deploy::ComponentSpec& component : graph.components) {
+                        for (const std::string& output : component.outputs) {
+                            if (output == source && component.process != owner) {
+                                edges[component.process].insert(owner);
+                            }
+                        }
+                    }
+                }
+                for (const std::string& to : consumers) {
+                    if (owner != to) {
+                        edges[owner].insert(to);
+                    }
+                }
+            }
+        }
     }
     // 服务：服务端 → 客户端。
     for (const deploy::ServiceSpec& service : graph.services) {
@@ -1178,6 +1197,15 @@ inline ThreadBudget PlanThreads(const LaunchPlan& plan, const deploy::GraphSpec&
             if (component.name == service.server && owned.count(component.process) != 0) {
                 with_server.insert(component.process);
             }
+        }
+    }
+    for (const deploy::ChannelSpec& channel : graph.channels) {
+        if (channel.merge_from.empty()) {
+            continue;
+        }
+        const std::string owner = MergeOwnerProcess(graph, channel);
+        if (!owner.empty() && owned.count(owner) != 0) {
+            with_server.insert(owner);
         }
     }
     budget.service_poll = with_server.size();
@@ -2986,7 +3014,8 @@ inline Problem Runtime::Start() {
     // 服务 Poll 线程先起：第一拍就可能有人调服务，服务端必须先被驱动。
     // 相位模式也走这条线程，不把 Poll 放进 GraphRunner::Step。
     for (auto& slot : processes_) {
-        if (slot->servers.empty()) {
+        if (slot->servers.empty() &&
+            (slot->context == nullptr || !slot->context->has_mergers())) {
             continue;
         }
         slot->poll_thread = std::thread(&Runtime::PollLoop, this, slot.get());
@@ -3167,6 +3196,9 @@ inline void Runtime::PollLoop(Runtime* self, ProcessSlot* slot) {
         size_t handled = 0;
         for (ServiceServer* server : slot->servers) {
             handled += server->Poll();
+        }
+        if (slot->context != nullptr) {
+            handled += slot->context->PollMergers();
         }
         ++slot->poll_rounds;
         if (handled == 0) {

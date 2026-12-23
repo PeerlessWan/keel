@@ -10,6 +10,7 @@
 #include "keel/net/udp.h"
 #include "keel/runtime.h"
 
+#include "keel/aead.h"
 #include "keel/channel.h"
 #include "keel/hsm.h"
 #include "keel/net/ros_bridge.h"
@@ -280,6 +281,66 @@ void TestQosRejectAndCertAndEncrypt() {
         CHECK(std::memcmp(out, plain, sizeof plain) == 0);
         CHECK(!pub->LoanSlot(16).has_value());
     }
+
+    keel::ChannelOptions missing = opts;
+    missing.name = "gap.encrypt.nokey." + std::to_string(::getpid());
+    missing.encrypt_key = nullptr;
+    missing.encrypt_key_size = 0;
+    CHECK(!keel::Publisher::Create(missing).has_value());
+
+    uint8_t other[16] = {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+    keel::ChannelOptions wrong = opts;
+    wrong.name = "gap.encrypt.wrong." + std::to_string(::getpid());
+    auto wrong_pub = keel::Publisher::Create(wrong);
+    CHECK(wrong_pub.has_value());
+    wrong.encrypt_key = reinterpret_cast<const std::byte*>(other);
+    auto wrong_sub = keel::Subscriber::Open(wrong);
+    CHECK(wrong_sub.has_value());
+    if (wrong_pub.has_value() && wrong_sub.has_value()) {
+        uint8_t plain[16];
+        std::memset(plain, 0x3C, sizeof plain);
+        CHECK(wrong_pub->Publish(plain, sizeof plain));
+        uint8_t out[16]{};
+        CHECK(wrong_sub->Read(out, sizeof out) == keel::dp::ReadStatus::kCorrupt);
+    }
+
+    uint8_t nonce[keel::aead::kNonceSize]{};
+    keel::aead::ChannelNonce("scan", 4, 7, nonce);
+    uint8_t sealed[16 + keel::aead::kTagSize];
+    uint8_t plain[16];
+    std::memset(plain, 0x11, sizeof plain);
+    CHECK(keel::aead::Seal(key, nonce, plain, sizeof plain, sealed, sizeof sealed));
+    uint8_t opened[16]{};
+    CHECK(keel::aead::Open(key, nonce, sealed, sizeof sealed, opened, sizeof opened));
+    CHECK(std::memcmp(opened, plain, sizeof plain) == 0);
+    sealed[0] ^= 0x01;
+    CHECK(!keel::aead::Open(key, nonce, sealed, sizeof sealed, opened, sizeof opened));
+
+    // RFC 8439 §2.8.2：用标准 32 B 密钥核对 ChaCha20-Poly1305 实现。
+    uint8_t rfc_key[32];
+    for (int i = 0; i < 32; ++i) {
+        rfc_key[i] = static_cast<uint8_t>(0x80 + i);
+    }
+    const uint8_t rfc_nonce[12] = {0x07, 0x00, 0x00, 0x00, 0x40, 0x41,
+                                   0x42, 0x43, 0x44, 0x45, 0x46, 0x47};
+    const uint8_t rfc_aad[12] = {0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1,
+                                 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7};
+    const char rfc_plain[] =
+        "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the "
+        "future, sunscreen would be it.";
+    const size_t rfc_plain_len = sizeof(rfc_plain) - 1;
+    uint8_t rfc_cipher[128];
+    keel::aead::detail::ChaCha20Xor(rfc_key, 1, rfc_nonce,
+                                    reinterpret_cast<const uint8_t*>(rfc_plain), rfc_cipher,
+                                    rfc_plain_len);
+    uint8_t rfc_tag[16];
+    keel::aead::detail::MakeTag(rfc_key, rfc_nonce, rfc_aad, sizeof(rfc_aad), rfc_cipher,
+                                rfc_plain_len, rfc_tag);
+    const uint8_t rfc_expect_tag[16] = {0x1a, 0xe1, 0x0b, 0x59, 0x4f, 0x09, 0xe2, 0x6a,
+                                        0x7e, 0x90, 0x2e, 0xcb, 0xd0, 0x60, 0x06, 0x91};
+    CHECK(std::memcmp(rfc_tag, rfc_expect_tag, 16) == 0);
+    const uint8_t rfc_expect_cipher0[4] = {0xd3, 0x1a, 0x8d, 0x34};
+    CHECK(std::memcmp(rfc_cipher, rfc_expect_cipher0, 4) == 0);
 
     uint64_t phc = 0;
     if (!keel::pal::PhcAvailable()) {

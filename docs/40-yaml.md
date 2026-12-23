@@ -17,7 +17,8 @@
 | 映射到 `GraphSpec` 并通过 `deploy::Validate` | 已实现 | 完整配置映射后 `Validate` 零诊断（连警告都没有） |
 | 明确不支持的语法逐个报错 | 已实现 | `|` `>` `&` `*` `!!` `{}` `---` `...` `%` `?` `@` 反引号、多行标量 |
 | 失败时不返回半成品 | 已实现 | `ParseDeploymentYaml` 失败时 `graph` 保持调用前的值 |
-| 逐通道安全开关（`auth` / `integrity`） | 已实现 | `auth: mac64` / `integrity: on` 映射到 `ChannelSpec`；默认 `none` / `off`；非法值与大小写错误带行列号（§5.2.1） |
+| 逐通道安全开关（`auth` / `integrity` / `encrypt`） | 已实现 | `auth: mac64` / `integrity: on` / `encrypt: aead` 映射到 `ChannelSpec`；默认关；非法值与大小写错误带行列号（§5.2.1） |
+| 汇聚 `merge_from` | 已实现 | 输出通道列出输入通道名；运行期由所属进程装配 Merger。汇聚输出不得再声明普通发布者 |
 | 降级链（`degradations:`） | 已实现 | YAML 声明 → `Deployment::degradations`（直接复用 `config::DegradationSpec`）→ `supcfg::Validate` / `Build`；非法级别名、动作未注册、重复 `(from,to)`、`confirm_ms=0` 等在 Build 期**带 YAML 行号**拒绝（§5.6、[29 §8.9](29-supervisor.md)） |
 | 执行器 `policy: deadline`（`SCHED_DEADLINE` 带宽） | 已实现 | `deadline_runtime_ns` / `deadline_period_ns`（纳秒）映射到 `ExecutorSpec`；缺键 / 与 policy 矛盾 / runtime 越界都带行列号；period 的宿主区间留给 Build 期（§5.5.1、[66 §11.7](66-sched-attrs.md)） |
 | 规模 | 1 个头文件 ~2.9k 行 + 2 个测试（`yaml_test` 386 项 / `yaml_degradation_test` 221 项） | `tests/yaml_test.cc`、`tests/yaml_degradation_test.cc` |
@@ -261,6 +262,9 @@ inline bool ParseDeploymentYaml(const std::string& text, deploy::GraphSpec* grap
 | `many` | 否 | 布尔，**只接受 `false`** | false |
 | `auth` | 否 | `none` / `mac32` / `mac64` | `none` |
 | `integrity` | 否 | `off` / `on` | `off` |
+| `notify` | 否 | 布尔 | false |
+| `encrypt` | 否 | `none` / `aead`（也接受布尔） | 关 |
+| `merge_from` | 否 | 字符串列表 | 空 |
 
 `history=0`、`payload_bytes=0` 这类**语义**范围不在解析器里重复实现，交给 `deploy::Validate()` 报 `E_INVALID_HISTORY` / `E_INVALID_PAYLOAD`——两套格式共用同一套图语义，避免解析器与 `Validate` 漂移。
 
@@ -285,6 +289,7 @@ channels:
 |---|---|---|---|
 | `auth: mac32/mac64` | `ChannelSpec::auth` | 槽位内 `payload + 12 + tag`（mac64 +20 B，mac32 +16 B） | **是**（`ContextOptions::auth_keys`） |
 | `integrity: on` | `ChannelSpec::integrity` | 段尾 `AlignUp(depth × 4, 64)` 的 CRC-32C 数组（槽位大小不变） | 否 |
+| `encrypt: aead` | `ChannelSpec::encrypt` | 槽内 `[密文][16 B tag]`；ChaCha20-Poly1305 | **是**（装配层注入 16 B，不进 YAML） |
 
 **YAML 只声明模式，密钥永远不进 YAML**（[62](62-e2e-auth.md) §4 的结构性决定：写进部署图的密钥会被复制、打印、进日志、进版本库）。于是 `auth: mac64` 在 YAML 里是**可声明但不可自足**的：
 

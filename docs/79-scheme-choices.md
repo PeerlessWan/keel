@@ -44,14 +44,14 @@
 | 读者等待 | 自旋 / 命名信号量阻塞 / 相位锁定，三选一 | 已落地 | 通用中间件的条件变量或 listener 回调 | 已知周期才能把 p99 压到自旋附近，同时不占满核 |
 | 部署配置 | 手写 YAML 子集 **和** 行式 DSL，都进同一个 `GraphSpec` | 已落地 | ROS 2 launch / XML；AUTOSAR ARXML；yaml-cpp | 用不到的语法直接报错。运行时因此自带一份解析器 |
 | profile | 只覆盖 `period_ms` / `wcet_us` / `jitter_bound_ms`，覆盖后重跑 `Validate` | 已落地 | launch 里任意重写 remap、参数、进程布局 | 同一张图换节拍，不能换拓扑和槽位 |
-| 服务 | 每客户端一对 SPMC 通道 + correlation id；头 32 B，`type_hash` 占原 `sent_ns` | 已落地 | DDS RPC / ROS 2 service / SOME/IP method | 结构上不会串包。客户端 Open 在 200 ms 内等待服务端。跨机同步 Call 仍拒绝 |
-| 发现 | 共享内存定长表 v2，CAS + seqlock + 心跳回收 | 已落地 | DDS SPDP/SEDP；ROS 2 daemon；Zenoh | 同机 O(1) 查布局，含 header/integrity/auth 模式。密钥不进表。跨机发现用 UDS / 静态 peer 表，不做 mDNS |
+| 服务 | 每客户端一对 SPMC 通道 + correlation id；头 32 B，`type_hash` 占原 `sent_ns` | 已落地 | DDS RPC / ROS 2 service / SOME/IP method | 结构上不会串包。客户端 Open 在 200 ms 内等待服务端。跨机与同机跨进程同步 Call 都在加载期拒绝 |
+| 发现 | 共享内存定长表 v3，CAS + seqlock + 心跳回收 | 已落地 | DDS SPDP/SEDP；ROS 2 daemon；Zenoh | 同机 O(1) 查布局，含 header/integrity/auth/`notify`/`encrypt`。密钥不进表。跨机发现用 UDS / 静态 peer 表，不做 mDNS |
 | 参数 | 双缓冲 + 读者钉住；同地址空间的两阶段提交 | 已落地 | ROS 2 参数服务；CyberRT 配置热更新 | 读者永不读到写了一半的一组值。不是多机共识 |
 | 降级 | `Supervisor` 只跑调用方声明的链：防抖、失败即升级、逐级恢复 | 已落地 | AUTOSAR PHM / 看门狗管理；ROS diagnostics | 中间件不做「该不该靠边」的决策 |
 | 完整性 | 默认关。可选槽位 CRC-32C；可选 SipHash-2-4 整帧标签 | 已落地 | AUTOSAR E2E Profile；DDS Security；SecOC | CRC 防随机损坏，MAC 防会重算 CRC 的伪造。密钥不进 YAML |
 | 类型 | 主机布局直读 + 布局哈希；边界上才做 CDR | 已落地 | rosidl/CDR 全程序列化；protobuf arena；FlatBuffers | 同机零解析。跨编译器、跨端序必须走网关 |
 | 录制 | `KEELREC` v1 保留；`keel rec --mcap` 写最小 MCAP | 已落地 | rosbag2 / MCAP（ROS 2 默认） | 最小 MCAP 含通道、原始字节、时间戳，可供 Foxglove 打开。完整索引与压缩仍不在本轮 |
-| 多源汇聚 | 组件层 `Merger`，等齐再发，缺一路就断流 | 已落地 | iceoryx2 / DDS 的多写者主题 | 多写者不进环。汇聚多一跳，语义显式 |
+| 多源汇聚 | 组件层 `Merger`，等齐再发，缺一路就断流 | 已落地 | iceoryx2 / DDS 的多写者主题 | 多写者不进环。YAML `merge_from` 由运行期装配。汇聚多一跳，语义显式 |
 | 跨机 | UDP 中继为默认可跑路径；可选 QUIC / RDMA | 子集 | DDS/RTPS、Zenoh、QUIC、SOME/IP-TP | UDP 有界重传与简单拥塞窗口。QUIC 默认校验证书。`ITransport` 不进 Channel 热路径 |
 | DDS 线格式 | RTPS Header + DATA + SPDP | 子集 | Fast DDS / Cyclone / Connext 全协议 | 线格式仍是 `rtps.h` 的子集。会话在 `keel_net`：SEDP 按 topic 与类型匹配，DATA 可写 reliability 与 deadline。不认识且 must-understand 的参数拒绝该端点。对端二进制缺席时测试退出 77 |
 | ROS 2 | `keel-ros-bridge` 进程把通道打成 RTPS DATA；`--listen` 绑定 UDP 7400，发 SPDP/SEDP，订用户样本 | 子集 | `rmw`、`rclcpp` | 核心不链接 ROS。SEDP QoS 不兼容会拒绝匹配。变长样本走 header。服务 topic 映射到现有请求/响应通道。完整 `rmw` 仍不在本轮 |
@@ -160,11 +160,11 @@
 
 对照 ROS 2 service 和 SOME/IP method：那些允许多个客户端写同一服务端点，靠中间件排队和分发。Keel 把排队拆成 N 条环，服务端 `Poll` 必须单线程。客户端 `Open` 在 200 ms 内等待服务端。空闲槽位靠 `client_idle_ns` 回收，这是 best-effort。
 
-**发现。** `disc::Registry` 是一块所有进程映射的定长表，当前版本 2。登记用 CAS 抢槽，内容用 seqlock，崩溃停在一半的条目读者直接跳过，心跳停了由 `Reap` 回收。订阅端只拿名字就能查出 `payload_bytes`、`slot_bytes`、header / integrity / auth 模式和段长。密钥不进表。
+**发现。** `disc::Registry` 是一块所有进程映射的定长表，当前版本 3。登记用 CAS 抢槽，内容用 seqlock，崩溃停在一半的条目读者直接跳过，心跳停了由 `Reap` 回收。订阅端只拿名字就能查出 `payload_bytes`、`slot_bytes`、header / integrity / auth / notify / encrypt 和段长。密钥不进表。
 
 对照 DDS 的 SPDP/SEDP：DDS 能在没人预先写部署文件的情况下加入域，代价是启动期多播、规模上去之后发现本身成为故障源（[05 §1.3](05-prior-art.md)）。Keel 的注册表不出网卡，加一个部署文件里没有的进程不会自动获得预算和类型检查。`rtps.h` 里的 SPDP 只服务于对端网关那条线，业务通道不走它。会话层的 SEDP 在 `keel_net`，按 topic 与类型匹配；失配会计数并写日志（[76](76-rtps.md)、[80](80-interop.md)）。
 
-**多源。** `many: true` 和「一条通道两个 output」在 `Validate` 里拒绝。多路传感器用 `Merger`：每路只留最新一帧，全部到齐且时间戳落在 `sync_window_ns` 内才拼成一帧发出；缺一路就不发，超窗丢掉最旧的那路（[68](68-merger.md)）。这和「多写者主题最后会有一帧」不同。掉队的写者不会堵住别人，但下游会断流。
+**多源。** `many: true` 和「一条通道两个 output」在 `Validate` 里拒绝。多路传感器用 `Merger`：每路只留最新一帧，全部到齐且时间戳落在 `sync_window_ns` 内才拼成一帧发出；缺一路就不发，超窗丢掉最旧的那路（[68](68-merger.md)）。YAML `merge_from` 由输出通道所属进程装配 Merger 并在运行期 `Poll`。这和「多写者主题最后会有一帧」不同。掉队的写者不会堵住别人，但下游会断流。
 
 ### 3.6 完整性：默认都关，CRC 和 MAC 分工
 

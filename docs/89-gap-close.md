@@ -9,7 +9,7 @@
 | 项 | 落地 |
 |---|---|
 | 二进制图 | 当前写出魔数 `KEELBIN3`，带 `discipline` 与 `poll_mode`。`KEELBIN2` 仍可加载。`KEELBIN1` 拒绝当完整图启动。`scheme_test` 覆盖 YAML → bin → Load 后字段与 `Validate` 一致 |
-| 发现表 | `kRegistryVersion = 2`。表内带 `slot_bytes`、`header`、`integrity`、`auth` 模式、`hugepage`、三值 delivery。密钥不进表。`discovery_test` 覆盖 header+auth+integrity 仅凭名字 Open。旧版 `keel.disc` 打不开。`keel-cli ls --shm-dir` 只读该目录里的注册表 |
+| 发现表 | 2026-12-22 当时是 `kRegistryVersion = 2`。**2026-12-23 升到 v3**，追加 `notify` 与 `encrypt`（密钥仍不进表）。旧版 `keel.disc` 打不开。`keel-cli ls --shm-dir` 只读该目录里的注册表。详见 [91](91-release-v0.1.0.md) |
 | 链截止期 | `chain_deadline_ns` 超时计数并丢帧，`Read` 不得返回 `kOk`。见 `gap_fill_test` |
 | Borrow | 钉槽契约：先钉槽再复核。latest 回绕碰到钉槽返回 `kFull`。`kDropOldest` 与钉槽后的 latest Borrow 允许共存 |
 

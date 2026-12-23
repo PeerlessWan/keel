@@ -97,6 +97,8 @@
 > | Context 装配 | **仍开着**：`Context::Build` 不消费 `graph.services`，`ctx.Call()` 仍不存在（[56 §6](56-service-spec.md)） |
 > | 故障语义 | **仍开着**：无 server / 超时 / server 崩溃分别返回什么 `CallStatus`，没有夹具 |
 > | 成本（100 条服务） | **仍开着**：加载时间、段数、调用分位数一个都没测 |
+>
+> 上表是 **2026-12-16** 的复核原文。Context 装配、`ctx.Call` 超时拒绝与类型声明已在随后落地；2026-12-23 状态见 §6。
 
 ---
 
@@ -157,13 +159,12 @@ ctest --test-dir build/linux -R '<测试名>' --output-on-failure
   `service_spec_test` 159 项检查在 ctest 里常跑。
 * §5 的“本轮没有任何实测数据”——对**本篇写作时刻**成立，对**现在**不成立。
 
+**2026-12-23 复核**：第 1–3 条已关闭（`ctx.Call()` 已接线，0/0 超时拒绝，`request_type` / `response_type` 已落地，见 [56](56-service-spec.md)、[65](65-service-type.md)）。同机跨进程同步 RPC 现由 `E_GRAPH_CROSS_PROCESS` 在加载期拒绝。
+
 **仍然开着的**（不要在别处写成已完成）：
 
-1. `Context::Build` 消费 `graph.services`；`ctx.Call()` 的接线（[27 §8](27-context.md)）。
-2. `timeout_ns = 0` 在运行期的拒绝语义（现在只有加载期警告）。
-3. 服务载荷的类型声明（`ServiceSpec` 只有字节数，没有 `TypeId`）。
-4. 服务的故障语义矩阵（无 server / 超时 / server 崩溃）。
-5. 100 条服务的成本测量（加载时间、段数、调用分位数，x86 + 一台 ARM）。
+1. 服务的故障语义矩阵（无 server / 超时 / server 崩溃）仍缺完整夹具。
+2. 100 条服务的成本测量（加载时间、段数、调用分位数，x86 + 一台 ARM）。
 
 > 编号说明：本篇是 `50`，实现篇是 [56](56-service-spec.md)。两篇**不是重复**：
 > 50 记“为什么需要、当时缺什么”，56 记“现在有什么、怎么验的”。任务书里

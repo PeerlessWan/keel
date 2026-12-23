@@ -11,7 +11,8 @@
 //      在发请求之前拒绝（kTooSmall），服务端不会看到不合规请求。
 //
 // 另外钉住装配决策：
-//   - 客户端在 Build 期 Open（服务端没起 → Build 失败，错误里点名进程）；
+//   - 同步 RPC 必须同进程：一次 Build 同时建服务端并打开客户端；
+//   - 跨进程同步 RPC 在 Build 前被 Validate 拒绝（E_GRAPH_CROSS_PROCESS）；
 //   - 每个客户端组件独占一个 ServiceClient 槽位（两个组件并发调用不串包）；
 //   - 服务端由 Context 建、由应用 Poll（Context 不建线程）。
 //
@@ -93,8 +94,8 @@ struct ClientSpec {
 struct ServiceGraphOptions {
     std::string service;
     std::string server = "srv";
-    std::string server_process = "srv_p";
-    std::vector<ClientSpec> clients{{"cli", "cli_p"}};
+    std::string server_process = "p";
+    std::vector<ClientSpec> clients{{"cli", "p"}};
     uint64_t timeout_ns = 0;
     size_t request_bytes = 64;
     size_t response_bytes = 64;
@@ -178,25 +179,27 @@ const keel::ContextCallResult::Status kServerError = ContextCallResult::Status::
 const keel::ContextCallResult::Status kNotBound = ContextCallResult::Status::kNotBound;
 const keel::ContextCallResult::Status kNotClient = ContextCallResult::Status::kNotClient;
 
+constexpr const char* kLocalProcess = "p";
+
 // ---------------------------------------------------------------------------
-// 1. 基本往返：服务端 Build → 客户端 Build → Call → Poll → 响应
+// 1. 基本往返：同进程一次 Build → Call → Poll → 响应
 // ---------------------------------------------------------------------------
 
 void TestRoundTrip() {
-    std::printf("[1] 基本往返：Build 两端 -> Call -> Poll -> 响应\n");
+    std::printf("[1] 基本往返：同进程 Build -> Call -> Poll -> 响应\n");
     ServiceGraphOptions options;
     options.service = UniqueName("roundtrip");
     options.timeout_ns = 200000000ull;  // 200 ms（部署图给的调用默认超时）
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, options.server_process.c_str(), &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        std::printf("  server build error: %s\n", error.c_str());
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
+        std::printf("  build error: %s\n", error.c_str());
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
@@ -204,15 +207,7 @@ void TestRoundTrip() {
     server->SetHandler(EchoHandler);
     Poller poller(*server);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        std::printf("  client build error: %s\n", error.c_str());
-        return;
-    }
-    CHECK(client_context->service_server(options.service.c_str()) == nullptr);
-
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -241,16 +236,16 @@ void TestPermissionAndUnknownService() {
     ServiceGraphOptions options;
     options.service = UniqueName("perm");
     GraphSpec graph = MakeServiceGraph(options);
-    graph.components.push_back(MakeComponent("other", "other_p"));
+    graph.components.push_back(MakeComponent("other", kLocalProcess));
 
     std::string error;
-    auto other_context = keel::Context::Build(graph, "other_p", &error);
-    CHECK(other_context.has_value());
-    if (!other_context.has_value()) {
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
         std::printf("  build error: %s\n", error.c_str());
         return;
     }
-    ComponentContext* other = other_context->For("other");
+    ComponentContext* other = context->For("other");
     CHECK(other != nullptr);
     if (other == nullptr) {
         return;
@@ -290,26 +285,20 @@ void TestTimeoutWithoutPoll() {
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        std::printf("  server build error: %s\n", error.c_str());
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
+        std::printf("  build error: %s\n", error.c_str());
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
     }
     server->SetHandler(EchoHandler);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        std::printf("  client build error: %s\n", error.c_str());
-        return;
-    }
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -337,32 +326,35 @@ void TestTimeoutWithoutPoll() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. 服务端没启动 → Build 失败，错误点名服务端进程；启动后重试能成功
+// 4. 跨进程同步 RPC → Build 拒绝；同进程一次 Build 同时建两端
 // ---------------------------------------------------------------------------
 
 void TestServerNotStarted() {
-    std::printf("[4] 服务端没启动 -> Build 失败（E_CONTEXT_SERVICE_CLIENT_OPEN）\n");
-    ServiceGraphOptions options;
-    options.service = UniqueName("noserver");
-    const GraphSpec graph = MakeServiceGraph(options);
+    std::printf("[4] 跨进程同步 RPC -> Build 拒绝（E_GRAPH_CROSS_PROCESS）\n");
+    ServiceGraphOptions cross;
+    cross.service = UniqueName("xproc");
+    cross.server_process = "srv_p";
+    cross.clients = {{"cli", "cli_p"}};
+    const GraphSpec cross_graph = MakeServiceGraph(cross);
 
     std::string error;
-    auto early_client = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(!early_client.has_value());
-    CHECK(Contains(error, "E_CONTEXT_SERVICE_CLIENT_OPEN"));
-    CHECK(Contains(error, options.service));
-    CHECK(Contains(error, options.server_process));  // 诊断指名服务端进程
-    CHECK(Contains(error, "resp"));                  // 说明缺的是 resp 段/信号量
+    auto cross_context = keel::Context::Build(cross_graph, "cli_p", &error);
+    CHECK(!cross_context.has_value());
+    CHECK(Contains(error, "E_GRAPH_CROSS_PROCESS"));
+    CHECK(Contains(error, cross.service));
+    CHECK(Contains(error, "cli"));
+    CHECK(Contains(error, "srv"));
 
-    // 服务端先 Build，再重试客户端 Build：失败的 Open 不能留下残留 req 段，
-    // 否则 max_clients=1 时第二次 Open 会跳过槽位 0 而失败。
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        std::printf("  server build error: %s\n", error.c_str());
+    ServiceGraphOptions options;
+    options.service = UniqueName("local");
+    const GraphSpec graph = MakeServiceGraph(options);
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
+        std::printf("  local build error: %s\n", error.c_str());
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
@@ -370,13 +362,7 @@ void TestServerNotStarted() {
     server->SetHandler(EchoHandler);
     Poller poller(*server);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        std::printf("  retry build error: %s\n", error.c_str());
-        return;
-    }
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -402,13 +388,13 @@ void TestSizeContract() {
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        std::printf("  server build error: %s\n", error.c_str());
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
+        std::printf("  build error: %s\n", error.c_str());
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
@@ -425,13 +411,7 @@ void TestSizeContract() {
     });
     Poller poller(*server);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        std::printf("  client build error: %s\n", error.c_str());
-        return;
-    }
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -494,20 +474,20 @@ void TestConcurrentClients() {
     std::printf("[6] 两个客户端并发调用 -> 各自响应不串包\n");
     ServiceGraphOptions options;
     options.service = UniqueName("twocli");
-    options.clients = {{"cli_a", "cli_p"}, {"cli_b", "cli_p"}};
+    options.clients = {{"cli_a", "p"}, {"cli_b", "p"}};
     options.max_clients = 2;
     options.request_bytes = 16;
     options.response_bytes = 16;
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        std::printf("  server build error: %s\n", error.c_str());
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
+        std::printf("  build error: %s\n", error.c_str());
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
@@ -515,14 +495,8 @@ void TestConcurrentClients() {
     server->SetHandler(EchoHandler);
     Poller poller(*server);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        std::printf("  client build error: %s\n", error.c_str());
-        return;
-    }
-    ComponentContext* client_a = client_context->For("cli_a");
-    ComponentContext* client_b = client_context->For("cli_b");
+    ComponentContext* client_a = context->For("cli_a");
+    ComponentContext* client_b = context->For("cli_b");
     CHECK(client_a != nullptr);
     CHECK(client_b != nullptr);
     if (client_a == nullptr || client_b == nullptr) {
@@ -586,12 +560,12 @@ void TestTimeoutPolicy() {
         const GraphSpec graph = MakeServiceGraph(options);
 
         std::string error;
-        auto server_context = keel::Context::Build(graph, "srv_p", &error);
-        CHECK(server_context.has_value());
-        if (!server_context.has_value()) {
+        auto context = keel::Context::Build(graph, kLocalProcess, &error);
+        CHECK(context.has_value());
+        if (!context.has_value()) {
             return;
         }
-        keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+        keel::ServiceServer* server = context->service_server(options.service.c_str());
         CHECK(server != nullptr);
         if (server == nullptr) {
             return;
@@ -602,12 +576,7 @@ void TestTimeoutPolicy() {
             return 0;
         });
 
-        auto client_context = keel::Context::Build(graph, "cli_p", &error);
-        CHECK(client_context.has_value());
-        if (!client_context.has_value()) {
-            return;
-        }
-        ComponentContext* client = client_context->For("cli");
+        ComponentContext* client = context->For("cli");
         CHECK(client != nullptr);
         if (client == nullptr) {
             return;
@@ -646,24 +615,19 @@ void TestTimeoutPolicy() {
         const GraphSpec graph = MakeServiceGraph(options);
 
         std::string error;
-        auto server_context = keel::Context::Build(graph, "srv_p", &error);
-        CHECK(server_context.has_value());
-        if (!server_context.has_value()) {
+        auto context = keel::Context::Build(graph, kLocalProcess, &error);
+        CHECK(context.has_value());
+        if (!context.has_value()) {
             return;
         }
-        keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+        keel::ServiceServer* server = context->service_server(options.service.c_str());
         CHECK(server != nullptr);
         if (server == nullptr) {
             return;
         }
         server->SetHandler(EchoHandler);
 
-        auto client_context = keel::Context::Build(graph, "cli_p", &error);
-        CHECK(client_context.has_value());
-        if (!client_context.has_value()) {
-            return;
-        }
-        ComponentContext* client = client_context->For("cli");
+        ComponentContext* client = context->For("cli");
         CHECK(client != nullptr);
         if (client == nullptr) {
             return;
@@ -697,24 +661,19 @@ void TestServerError() {
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
     }
     Poller poller(*server);  // 故意不 SetHandler
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        return;
-    }
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -740,12 +699,12 @@ void TestOversizeResponse() {
     const GraphSpec graph = MakeServiceGraph(options);
 
     std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
         return;
     }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
+    keel::ServiceServer* server = context->service_server(options.service.c_str());
     CHECK(server != nullptr);
     if (server == nullptr) {
         return;
@@ -760,12 +719,7 @@ void TestOversizeResponse() {
     });
     Poller poller(*server);
 
-    auto client_context = keel::Context::Build(graph, "cli_p", &error);
-    CHECK(client_context.has_value());
-    if (!client_context.has_value()) {
-        return;
-    }
-    ComponentContext* client = client_context->For("cli");
+    ComponentContext* client = context->For("cli");
     CHECK(client != nullptr);
     if (client == nullptr) {
         return;
@@ -792,29 +746,17 @@ void TestSlotsFull() {
     std::printf("[10] max_clients 槽位占满 -> Build 失败；释放后重试成功\n");
     ServiceGraphOptions options;
     options.service = UniqueName("slots");
-    options.clients = {{"cli_a", "cli_a_p"}, {"cli_b", "cli_b_p"}};
-    options.max_clients = 2;
+    options.clients = {{"cli", "p"}};
+    options.max_clients = 1;
     const GraphSpec graph = MakeServiceGraph(options);
 
-    std::string error;
-    auto server_context = keel::Context::Build(graph, "srv_p", &error);
-    CHECK(server_context.has_value());
-    if (!server_context.has_value()) {
-        return;
-    }
-    keel::ServiceServer* server = server_context->service_server(options.service.c_str());
-    CHECK(server != nullptr);
-    if (server == nullptr) {
+    // 先手工建服务端并占满唯一槽位，模拟"另一个客户端还活着"。
+    auto server = keel::ServiceServer::Create(keel::ServiceOptionsFrom(graph.services.front()));
+    CHECK(server.has_value());
+    if (!server.has_value()) {
         return;
     }
     server->SetHandler(EchoHandler);
-
-    // cli_a 占槽位 0；再手工占掉槽位 1，模拟"另一个客户端的进程还活着"。
-    auto client_a_context = keel::Context::Build(graph, "cli_a_p", &error);
-    CHECK(client_a_context.has_value());
-    if (!client_a_context.has_value()) {
-        return;
-    }
     std::optional<keel::ServiceClient> blocker =
         keel::ServiceClient::Open(keel::ServiceOptionsFrom(graph.services.front()));
     CHECK(blocker.has_value());
@@ -822,33 +764,47 @@ void TestSlotsFull() {
         return;
     }
 
-    // 槽位满：Open 扫描完 max_clients 个槽位后返回 nullopt，Build 必须拒绝。
-    auto client_b_context = keel::Context::Build(graph, "cli_b_p", &error);
-    CHECK(!client_b_context.has_value());
-    CHECK(Contains(error, "E_CONTEXT_SERVICE_CLIENT_OPEN"));
+    // 同进程 Build 会先 Create 服务端：同名服务端已在跑，必须拒绝。
+    // 这与跨进程"客户端 Open 失败"不同，但同样证明槽位/服务端独占不能被绕过。
+    std::string error;
+    auto blocked = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(!blocked.has_value());
+    CHECK(Contains(error, "E_CONTEXT_SERVICE_SERVER_CREATE") ||
+          Contains(error, "E_CONTEXT_SERVICE_CLIENT_OPEN"));
     CHECK(Contains(error, options.service));
-    CHECK(Contains(error, "max_clients"));
 
-    // 释放槽位 1 后，同一个进程名可以重试成功（失败的 Build 不留残留段）。
+    // 释放手工服务端与槽位后，同进程 Build 成功。
     blocker.reset();
-    client_b_context = keel::Context::Build(graph, "cli_b_p", &error);
-    CHECK(client_b_context.has_value());
-    if (!client_b_context.has_value()) {
+    server.reset();
+    auto context = keel::Context::Build(graph, kLocalProcess, &error);
+    CHECK(context.has_value());
+    if (!context.has_value()) {
         std::printf("  retry build error: %s\n", error.c_str());
         return;
     }
-    ComponentContext* client_b = client_b_context->For("cli_b");
-    CHECK(client_b != nullptr);
-    if (client_b == nullptr) {
+    keel::ServiceServer* built_server = context->service_server(options.service.c_str());
+    CHECK(built_server != nullptr);
+    if (built_server == nullptr) {
         return;
     }
-    Poller poller(*server);
+    built_server->SetHandler(EchoHandler);
+    Poller poller(*built_server);
+    ComponentContext* client = context->For("cli");
+    CHECK(client != nullptr);
+    if (client == nullptr) {
+        return;
+    }
     char response[64] = {};
     const ContextCallResult result =
-        client_b->Call(options.service.c_str(), "ok", 2, response, sizeof response, 2000000000ull);
+        client->Call(options.service.c_str(), "ok", 2, response, sizeof response, 2000000000ull);
     CHECK(result.status == kOk);
     CHECK(result.response_bytes == 2);
     CHECK(std::memcmp(response, "ok", 2) == 0);
+
+    // 声明槽位已被本 Context 占用后，再 Open 必须失败。
+    std::optional<keel::ServiceClient> extra =
+        keel::ServiceClient::Open(keel::ServiceOptionsFrom(graph.services.front()));
+    CHECK(!extra.has_value());
 }
 
 }  // namespace

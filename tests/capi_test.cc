@@ -591,6 +591,99 @@ void TestChannelOptions() {
     }
     keel_subscriber_destroy(extended_subscriber);
     keel_publisher_destroy(extended_publisher);
+
+    // 旧调用方 struct_size 只覆盖到 header：必须继续读 header，新字段按 0。
+    keel_channel_options legacy = {};
+    keel_channel_options_init(&legacy);
+    legacy.struct_size = offsetof(keel_channel_options, notify);
+    legacy.header = 1;
+    const std::string legacy_name = UniqueName("opts.legacy");
+    legacy.name = legacy_name.c_str();
+    legacy.payload_bytes = 16;
+    legacy.depth = 2;
+    legacy.max_subscribers = 1;
+    keel_publisher* legacy_publisher = nullptr;
+    keel_subscriber* legacy_subscriber = nullptr;
+    CHECK(keel_publisher_create_v2(&legacy, &legacy_publisher) == KEEL_OK);
+    CHECK(keel_subscriber_open_v2(&legacy, &legacy_subscriber) == KEEL_OK);
+    keel_subscriber_destroy(legacy_subscriber);
+    keel_publisher_destroy(legacy_publisher);
+}
+
+void TestChannelSwitchesAndWait() {
+    std::printf("[options] notify/auth/integrity/encrypt + wait\n");
+    keel_channel_options options;
+    keel_channel_options_init(&options);
+    const std::string notify_name = UniqueName("opts.notify");
+    options.name = notify_name.c_str();
+    options.payload_bytes = 16;
+    options.depth = 4;
+    options.max_subscribers = 2;
+    options.notify = 1;
+
+    keel_publisher* publisher = nullptr;
+    keel_subscriber* subscriber = nullptr;
+    CHECK(keel_publisher_create_v2(&options, &publisher) == KEEL_OK);
+    CHECK(keel_subscriber_open_v2(&options, &subscriber) == KEEL_OK);
+    if (publisher != nullptr && subscriber != nullptr) {
+        unsigned char frame[16] = {7};
+        CHECK(keel_publish(publisher, frame, sizeof(frame)) == KEEL_OK);
+        CHECK(keel_subscriber_wait(subscriber, 100ull * 1000 * 1000) == KEEL_OK);
+        unsigned char out[16] = {};
+        uint64_t seq = 0;
+        CHECK(keel_subscribe(subscriber, out, sizeof(out), &seq) == 16);
+        CHECK(out[0] == 7);
+        CHECK(keel_subscriber_wait(subscriber, 0) == KEEL_ERROR_EMPTY);
+    }
+    CHECK(keel_subscriber_wait(nullptr, 0) == KEEL_ERROR_INVALID_ARGUMENT);
+    keel_subscriber_destroy(subscriber);
+    keel_publisher_destroy(publisher);
+
+    unsigned char key[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    keel_channel_options enc;
+    keel_channel_options_init(&enc);
+    const std::string enc_name = UniqueName("opts.enc");
+    enc.name = enc_name.c_str();
+    enc.payload_bytes = 16;
+    enc.depth = 4;
+    enc.max_subscribers = 1;
+    enc.encrypt = 1;
+    publisher = nullptr;
+    CHECK(keel_publisher_create_v2(&enc, &publisher) == KEEL_ERROR_OPEN_FAILED);
+    CHECK(publisher == nullptr);
+    enc.encrypt_key = key;
+    enc.encrypt_key_size = 16;
+    CHECK(keel_publisher_create_v2(&enc, &publisher) == KEEL_OK);
+    subscriber = nullptr;
+    CHECK(keel_subscriber_open_v2(&enc, &subscriber) == KEEL_OK);
+    if (publisher != nullptr && subscriber != nullptr) {
+        unsigned char frame[16];
+        std::memset(frame, 0x3C, sizeof(frame));
+        CHECK(keel_publish(publisher, frame, sizeof(frame)) == KEEL_OK);
+        unsigned char out[16] = {};
+        uint64_t seq = 0;
+        CHECK(keel_subscribe(subscriber, out, sizeof(out), &seq) == 16);
+        CHECK(std::memcmp(out, frame, sizeof(frame)) == 0);
+    }
+    keel_subscriber_destroy(subscriber);
+    keel_publisher_destroy(publisher);
+
+    keel_channel_options auth = enc;
+    const std::string auth_name = UniqueName("opts.auth");
+    auth.name = auth_name.c_str();
+    auth.encrypt = 0;
+    auth.encrypt_key = nullptr;
+    auth.encrypt_key_size = 0;
+    auth.auth = 2;
+    auth.auth_key = key;
+    auth.auth_key_size = 16;
+    auth.integrity = 1;
+    publisher = nullptr;
+    subscriber = nullptr;
+    CHECK(keel_publisher_create_v2(&auth, &publisher) == KEEL_OK);
+    CHECK(keel_subscriber_open_v2(&auth, &subscriber) == KEEL_OK);
+    keel_subscriber_destroy(subscriber);
+    keel_publisher_destroy(publisher);
 }
 
 void TestBorrowQueue() {
@@ -1238,6 +1331,7 @@ int main() {
     TestQueueDelivery();
     TestPublishEx();
     TestChannelOptions();
+    TestChannelSwitchesAndWait();
     TestBorrowQueue();
     TestBorrowLatestOverwrite();
     TestStats();

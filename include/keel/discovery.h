@@ -88,6 +88,8 @@ struct ChannelInfo {
     bool hugepage = false;
     int auth = 0;  // 0 = none, 1 = mac32, 2 = mac64；密钥不进发现表
     bool auth_key_id = false;
+    bool notify = false;
+    bool encrypt = false;  // 密钥不进发现表
 };
 
 /// 段内名字字段大小。名字要带结尾 NUL，因此可用长度上限是 63。
@@ -119,7 +121,7 @@ enum SlotState : uint32_t {
 };
 
 constexpr uint64_t kRegistryMagic = 0x4B45454C44495343ull;  // "KEELDISC"
-constexpr uint32_t kRegistryVersion = 2;
+constexpr uint32_t kRegistryVersion = 3;
 constexpr size_t kHeaderBytes = 128;
 
 /// 最坏情况下（写者崩溃在写内容的中段）槽位多久可以被别人回收。
@@ -147,7 +149,8 @@ struct alignas(64) Slot {
     std::atomic<uint64_t> claim_ns;  // 最近一次被抢占的时刻（回收写者崩溃用）
     char name[kMaxNameBytes];
     uint64_t slot_bytes;
-    uint32_t flags;  // bit0 header, bit1 integrity, bit2 hugepage, bit3 auth_key_id, bits 8-9 auth
+    uint32_t flags;  // bit0 header, bit1 integrity, bit2 hugepage, bit3 auth_key_id,
+                     // bit4 notify, bit5 encrypt, bits 8-9 auth
     uint32_t reserved_flags;
 };
 
@@ -229,7 +232,8 @@ inline void FillSlot(Slot& slot, const ChannelInfo& info, uint64_t now_ns) {
     slot.segment_bytes = info.segment_bytes;
     slot.slot_bytes = static_cast<uint64_t>(info.slot_bytes != 0 ? info.slot_bytes : info.payload_bytes);
     slot.flags = (info.header ? 1u : 0u) | (info.integrity ? 2u : 0u) | (info.hugepage ? 4u : 0u) |
-                 (info.auth_key_id ? 8u : 0u) | (static_cast<uint32_t>(info.auth & 3) << 8);
+                 (info.auth_key_id ? 8u : 0u) | (info.notify ? 16u : 0u) | (info.encrypt ? 32u : 0u) |
+                 (static_cast<uint32_t>(info.auth & 3) << 8);
     slot.reserved_flags = 0;
     slot.publisher_pid = info.publisher_pid != 0 ? info.publisher_pid : CurrentPid();
     // 0 表示"调用方没给"：用注册时刻兜底，否则条目一出生就是死的。
@@ -285,6 +289,8 @@ inline bool ReadSlot(const Slot& slot, ChannelInfo* out) {
         info.integrity = (slot.flags & 2u) != 0;
         info.hugepage = (slot.flags & 4u) != 0;
         info.auth_key_id = (slot.flags & 8u) != 0;
+        info.notify = (slot.flags & 16u) != 0;
+        info.encrypt = (slot.flags & 32u) != 0;
         info.auth = static_cast<int>((slot.flags >> 8) & 3u);
         info.publisher_pid = slot.publisher_pid;
         info.heartbeat_ns = slot.heartbeat_ns.load(std::memory_order_acquire);
@@ -405,6 +411,8 @@ inline ChannelInfo FromOptions(const keel::ChannelOptions& opts, uint64_t publis
     info.hugepage = opts.hugepage;
     info.auth = static_cast<int>(opts.auth);
     info.auth_key_id = opts.auth_key_id;
+    info.notify = opts.notify;
+    info.encrypt = opts.encrypt;
     info.slot_bytes = keel::detail::SlotBytes(opts);
     info.segment_bytes = static_cast<uint64_t>(dp::Ring::RequiredBytes(
         opts.depth, info.slot_bytes, dp::WithDebugReaders(opts.max_subscribers), info.integrity,
@@ -433,6 +441,8 @@ inline keel::ChannelOptions ToSubscriberOptions(const ChannelInfo& info) {
     opts.hugepage = info.hugepage;
     opts.auth = static_cast<keel::e2e::AuthMode>(info.auth);
     opts.auth_key_id = info.auth_key_id;
+    opts.notify = info.notify;
+    opts.encrypt = info.encrypt;
     return opts;
 }
 

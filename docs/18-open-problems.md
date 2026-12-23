@@ -9,7 +9,7 @@
 >
 > **2026-12-22 后续**：§2 表里「SOME/IP 0 行」「`keel-gen` 不存在」是 2026-12-15 盘点原文，保留不改。今天 SOME/IP 有最小子集与 TP 分片，`keel-gen` 能写 KEELBIN3。x86 同口径 iceoryx2 对打已写入台账：M-CMP-01 比值 1.0023，as-measured FAIL。H2 的杀死条件是 ≥ 1.0×。
 >
-> **2026-12-23**：剩余 P0/P1 与性能路径见 [90](90-p0p1-perf.md)。catalog 目标未改。条件不够的指标继续 FAIL 或 UNMEASURED。三台机器本轮 ctest 106/106。x86 同口径 M-CMP-01 比值 1.0097，仍未达到 0.85。
+> **2026-12-23**：剩余 P0/P1 与性能路径见 [90](90-p0p1-perf.md)。catalog 目标未改。条件不够的指标继续 FAIL 或 UNMEASURED。三台机器本轮 ctest 106/106。x86 同口径 M-CMP-01 比值 1.0097，仍未达到 0.85。同日发布 **v0.1.0**，功能冻结补齐与已知缺口见 [91](91-release-v0.1.0.md)。GPU fd 经 Channel 跨进程仍未做。
 
 ---
 
@@ -95,7 +95,7 @@
 | G12 | ROS 2 桥接 `--listen` 能订变长 `/chatter`。SEDP QoS 不兼容拒绝匹配。服务 topic 映射到现有请求/响应通道。完整 `rmw` 与厂商 PKI 仍缺 |
 | G13 | 配置即二进制未实现（`config.h` 仍是行式文本解析路径） |
 | G14 | 录制独立进程未实现（`recorder.h` 仍在核心内） |
-| G15 | 工具链部分实现（`gen_idl` / `graph_export` / `bench_gate` / `keel-cli` 6 条；14 条 `keel` CLI 与 `keel-gen` 不存在） |
+| G15 | 工具链部分实现（`gen_idl` / `keel-gen` / `keel-cli` / `keel-run` 已有；设计稿的 14 条 `keel` CLI 仍未按原名单落地） |
 | G16 | ~~无 CI、无仓库骨架、无构建系统~~ **已关闭**：CMake（仅 Linux）+ `scripts/build_linux.sh` + GitHub Actions 4 job |
 
 ---

@@ -27,11 +27,13 @@
 
 ## 3. P1
 
-- 通道可选 `encrypt: aead`，与 Loan 互斥。密钥不进 YAML。有 PKCS#11 token 才注钥，没有则 skip。
+- 通道可选 `encrypt: aead`，与 Loan、帧认证互斥。密钥不进 YAML。有 PKCS#11 token 才注钥，没有则 skip。
+- **2026-12-23 冻结补齐**：Channel `encrypt` 与 UDP 中继改为 ChaCha20-Poly1305（密文 + 16 B tag）。此前 Channel 是 SipHash 密钥流 XOR + 8 B 标签，UDP 只追加 SipHash 标签、载荷仍是明文。校验失败丢弃，缺钥 fail-closed。见 [91](91-release-v0.1.0.md)。
 - PAL 读 `/dev/ptp*`。无 PHC 继续 TAI。不自研 gPTP。
 - YAML `time_base: sim` 接到 `SimClock`。
 - 客户端 `Open` 在 200 ms 内等待服务端。
 - 跨机同步 `Call` 仍拒绝。异步通道对走现有 request/response 通道，由中继搬运。
+- **2026-12-23**：同机跨进程同步 `Call` 也由 `deploy::Validate` 报 `E_GRAPH_CROSS_PROCESS`。同进程同步调用保持可用。
 
 ## 4. 性能
 

@@ -174,8 +174,12 @@ bool ChannelOptionsReadable(const keel_channel_options* options) {
     return options != nullptr && options->struct_size >= kChannelOptionsV1Size;
 }
 
+bool FieldPresent(const keel_channel_options* options, size_t end) {
+    return options != nullptr && options->struct_size >= end;
+}
+
 int ChannelHeaderFlag(const keel_channel_options* options) {
-    if (options->struct_size < sizeof(keel_channel_options)) {
+    if (!FieldPresent(options, offsetof(keel_channel_options, header) + sizeof(int))) {
         return 0;
     }
     return options->header;
@@ -201,17 +205,57 @@ keel::ChannelOptions MakeOptions(const char* name, size_t payload_bytes, size_t 
     return opts;
 }
 
+keel::ChannelOptions MakeOptionsV2(const keel_channel_options* options) {
+    keel::ChannelOptions opts =
+        MakeOptions(options->name, options->payload_bytes, options->depth, options->max_subscribers,
+                    options->delivery, options->lease_timeout_ns, ChannelHeaderFlag(options));
+    if (FieldPresent(options, offsetof(keel_channel_options, notify) + sizeof(int))) {
+        opts.notify = options->notify != 0;
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, auth) + sizeof(int))) {
+        if (options->auth == 1) {
+            opts.auth = keel::e2e::AuthMode::kMac32;
+        } else if (options->auth == 2) {
+            opts.auth = keel::e2e::AuthMode::kMac64;
+        } else {
+            opts.auth = keel::e2e::AuthMode::kNone;
+        }
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, integrity) + sizeof(int))) {
+        opts.integrity = options->integrity != 0 ? keel::Integrity::kOn : keel::Integrity::kOff;
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, encrypt) + sizeof(int))) {
+        opts.encrypt = options->encrypt != 0;
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, auth_key) + sizeof(const void*))) {
+        opts.auth_key = static_cast<const std::byte*>(options->auth_key);
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, auth_key_size) + sizeof(size_t))) {
+        opts.auth_key_size = options->auth_key_size;
+    }
+    if (FieldPresent(options, offsetof(keel_channel_options, encrypt_key) + sizeof(const void*))) {
+        opts.encrypt_key = static_cast<const std::byte*>(options->encrypt_key);
+    }
+    if (FieldPresent(options,
+                     offsetof(keel_channel_options, encrypt_key_size) + sizeof(size_t))) {
+        opts.encrypt_key_size = options->encrypt_key_size;
+    }
+    return opts;
+}
+
 uint64_t ReaderCursorAtOpen(const keel::ChannelOptions& opts, uint32_t reader) {
     // Subscriber::Open 会把读者游标设在当前 latest_seq。这里再映射一次段，
     // 直接读该读者的游标，作为"打开时已经消费到哪一帧"的统计基线。
     const size_t readers = keel::dp::WithDebugReaders(opts.max_subscribers);
     const size_t slot_bytes = keel::detail::SlotBytes(opts);
-    const size_t bytes = keel::dp::Ring::RequiredBytes(opts.depth, slot_bytes, readers);
+    const bool integrity = opts.integrity == keel::Integrity::kOn;
+    const size_t bytes =
+        keel::dp::Ring::RequiredBytes(opts.depth, slot_bytes, readers, integrity, opts.hugepage);
     auto segment = keel::pal::ShmSegment::Open(keel::detail::SegmentName(opts.name), bytes);
     if (!segment.has_value())
         return 0;
     keel::dp::Ring ring(segment->data(), segment->size(), opts.depth, slot_bytes, readers,
-                        /*init=*/false);
+                        /*init=*/false, 0, integrity, 0, opts.hugepage);
     return ring.reader_cursor(reader);
 }
 
@@ -478,6 +522,14 @@ extern "C" void keel_channel_options_init(keel_channel_options* options) {
     options->delivery = KEEL_DELIVERY_LATEST;
     options->lease_timeout_ns = kDefaultLeaseTimeoutNs;
     options->header = 0;
+    options->notify = 0;
+    options->auth = 0;
+    options->integrity = 0;
+    options->encrypt = 0;
+    options->auth_key = nullptr;
+    options->auth_key_size = 0;
+    options->encrypt_key = nullptr;
+    options->encrypt_key_size = 0;
 }
 
 extern "C" int keel_publisher_create(const char* name, size_t payload_bytes, size_t depth,
@@ -501,10 +553,7 @@ extern "C" int keel_publisher_create_v2(const keel_channel_options* options, kee
     if (!ValidChannelArgs(options->name, options->payload_bytes, options->depth,
                           options->max_subscribers, options->delivery))
         return KEEL_ERROR_INVALID_ARGUMENT;
-    return CreatePublisher(
-        MakeOptions(options->name, options->payload_bytes, options->depth, options->max_subscribers,
-                    options->delivery, options->lease_timeout_ns, ChannelHeaderFlag(options)),
-        out);
+    return CreatePublisher(MakeOptionsV2(options), out);
 }
 
 extern "C" int64_t keel_publish_ex(keel_publisher* publisher, const void* data, size_t len) {
@@ -588,10 +637,23 @@ extern "C" int keel_subscriber_open_v2(const keel_channel_options* options, keel
     if (!ValidChannelArgs(options->name, options->payload_bytes, options->depth,
                           options->max_subscribers, options->delivery))
         return KEEL_ERROR_INVALID_ARGUMENT;
-    return OpenSubscriber(
-        MakeOptions(options->name, options->payload_bytes, options->depth, options->max_subscribers,
-                    options->delivery, options->lease_timeout_ns, ChannelHeaderFlag(options)),
-        out);
+    return OpenSubscriber(MakeOptionsV2(options), out);
+}
+
+extern "C" int keel_subscriber_wait(keel_subscriber* subscriber, uint64_t timeout_ns) {
+    if (subscriber == nullptr)
+        return KEEL_ERROR_INVALID_ARGUMENT;
+    try {
+        SubscriberPtr handle = FindSubscriber(subscriber);
+        if (!handle)
+            return KEEL_ERROR_INVALID_HANDLE;
+        if (timeout_ns == 0) {
+            return handle->impl.HasUnread() ? KEEL_OK : KEEL_ERROR_EMPTY;
+        }
+        return handle->impl.WaitNotify(timeout_ns) ? KEEL_OK : KEEL_ERROR_EMPTY;
+    } catch (...) {
+        return KEEL_ERROR_INTERNAL;
+    }
 }
 
 extern "C" int keel_subscribe(keel_subscriber* subscriber, void* out, size_t out_len,

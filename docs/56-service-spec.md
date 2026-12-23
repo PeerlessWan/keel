@@ -1,6 +1,6 @@
 # 56 · 部署层的服务声明（ServiceSpec）
 
-> 平台：Linux（x86-64 / aarch64）。验证状态：部分验证。最后同步：2026-12-16。
+> 平台：Linux（x86-64 / aarch64）。验证状态：部分验证。最后同步：2026-12-23。
 > 入口：`include/keel/deployment.h`（`ServiceSpec` / `Validate` / `MatchServiceChannel`）、
 > `include/keel/budget.h`（`Compute` / `Check` 的 `ServiceCost`）。
 > 测试：`tests/service_spec_test.cc`（`ctest -R service_spec_test`；`--dump` 打印本文 §4.2
@@ -461,6 +461,7 @@ service.segments      = 2 × max_clients                     // 段条数（槽�
 | 唤醒信号量的资源核算 | 内核对象（`sem.*`），`budget.h` 文件头已声明不建模 |
 | 服务调用对调度图的影响 | **已进依赖图（2026-12-16 补）**：`clients` / `server` 经 `graph.h` 的 `NodeSpec::calls`（`BindServiceCalls`）展开成 `server -> client` 同步边，与通道边放同一张图做环检测——`deploy::Validate` 报 `E_CYCLE`，单进程 `BuildSchedule` 报 `E_GRAPH_CYCLE`。周期整除（`E_GRAPH_SERVICE_PERIOD`）和超时上限（`E_GRAPH_SERVICE_TIMEOUT`）在 `Validate` 里也会报。相位「服务端严格更早」仍只在 `BuildSchedule`。边界见 [28 §3.4](28-graph.md#34-服务调用同步依赖规则比通道边更严) |
 | 全局段数上限 | 每条服务各自 ≤ 64 个槽位，但图里能有任意多条服务；总段数没有上限校验（靠 `process_pool_bytes` 兜） |
+| 同机跨进程同步 Call | **已拒绝（2026-12-23）**：`deploy::Validate` 扫描 client/server 进程，不同进程报 `E_GRAPH_CROSS_PROCESS`。同进程同步调用仍可用。跨进程请改异步请求/响应通道对 |
 
 ---
 
@@ -474,7 +475,7 @@ service.segments      = 2 × max_clients                     // 段条数（槽�
 | 合法两服务图 | 零 error、恰好一条 `W_SERVICE_TIMEOUT_DEFAULT`；段字节与 §5.2 的手算逐项相等；`total_segment_bytes = 157184`、`total_payload_bytes = 5888`；`Check(budget, total)` 通过、`total-1` 报 `memory` 且点名服务占用 |
 | 七个错误码 | 每个码各一张夹具图，断言"恰好出现一次 + 级别正确 + message 含具体名字/数字" |
 | 撞名 | `svc.pose.req.1` 与 `svc/pose/resp/0` 都报错；`svc.pose.req.2`、`svc.pose.req.00`、`svc.pose.wake.0`、`svc.poser.req.0` 等六个近似名不误报 |
-| 内存池 | 只差 1 B 就报；服务端 / 客户端分属两进程时按"谁建算谁的"分摊；`clients` 少于 `max_clients` 合法；重复客户端名去重 |
+| 内存池 | 只差 1 B 就报；同步 RPC 必须同进程，拆到两个进程报 `E_GRAPH_CROSS_PROCESS`；`clients` 少于 `max_clients` 合法；重复客户端名去重 |
 | 预算去重 | 同名与规范化后同名的服务各只算一次（`35072 B`，不是 `70144 B`） |
 | `MatchServiceChannel` | 16 个边界输入（含前导零、溢出、`wake`、段名本身） |
 

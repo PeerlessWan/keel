@@ -160,13 +160,16 @@ ServiceSpec Service(std::string name, std::string server, std::vector<std::strin
 /// 它与 planner --cmd--> actuator 正好反向，是一张**真实的同拍环**——在服务边接进
 /// `E_CYCLE` 之前没人发现（见 docs/56-service-spec.md §4）。夹具因此改成"谁在下游
 /// 谁调用"。
+///
+/// tracker / planner / actuator 同属 soc：同步 RPC 必须同进程，跨进程由
+/// E_GRAPH_CROSS_PROCESS 拒绝。scan 仍从 ecu 跨到 soc，通道跨进程保持可用。
 GraphSpec BaseGraph() {
     GraphSpec graph;
     graph.channels = {Channel("scan", 256, 4, Delivery::kQueue),
                       Channel("track", 128, 4, Delivery::kQueue),
                       Channel("cmd", 32, 4, Delivery::kQueue)};
     graph.components = {
-        Component("lidar", "ecu", {}, {"scan"}), Component("tracker", "ecu", {"scan"}, {"track"}),
+        Component("lidar", "ecu", {}, {"scan"}), Component("tracker", "soc", {"scan"}, {"track"}),
         Component("planner", "soc", {"track"}, {"cmd"}), Component("actuator", "soc", {"cmd"}, {})};
     graph.services = {Service("pose", "tracker", {"planner", "actuator"}, 64, 32, 2, 1000000ull),
                       Service("status", "tracker", {"planner"}, 128, 16, 1, 0)};
@@ -239,7 +242,7 @@ GraphSpec GraphPoolServiceOnly() {
     return graph;
 }
 
-/// 同上，但服务端与客户端分属两个进程（验证段的归属口径）。
+/// 服务端与客户端分属两个进程：同步 RPC 在加载期拒绝。
 GraphSpec GraphPoolSplit() {
     GraphSpec graph;
     graph.components = {Component("srv", "p", {}, {}), Component("cli", "q", {}, {})};
@@ -454,7 +457,7 @@ void TestValidTwoServices() {
         CHECK(Contains(violations[0].detail, std::to_string(kPoseBytes + kStatusBytes)));
     }
 
-    // 两个进程的 CPU 都远低于 90%：ecu 0.1+0.1、soc 0.1+0.1（默认 1000 us / 10 ms）。
+    // 两个进程的 CPU 都远低于 90%：ecu 0.1、soc 0.1+0.1+0.1（默认 1000 us / 10 ms）。
     CHECK(keel::Check(budget, 0, 0.9).empty());
 }
 
@@ -611,27 +614,14 @@ void TestPoolIncludesServices() {
     ExpectCode(keel::deploy::Validate(GraphPoolServiceOnly()), "E_POOL_TOO_SMALL",
                Diagnostic::Level::kError, __LINE__, {"p", "49151", "49152", "cfg", "响应段"});
 
-    // 归属：服务端进程建 max_clients 条响应段，客户端进程各建 1 条请求段。
-    GraphSpec split = GraphPoolSplit();
-    split.process_pool_bytes["p"] = 24575;
-    split.process_pool_bytes["q"] = 24576;
-    ExpectCode(keel::deploy::Validate(split), "E_POOL_TOO_SMALL", Diagnostic::Level::kError,
-               __LINE__, {"p", "24576", "响应段"});
+    // 同步 RPC 必须同进程：拆到两个进程后加载期直接拒绝，不再按进程拆池核算。
+    ExpectCode(keel::deploy::Validate(GraphPoolSplit()), "E_GRAPH_CROSS_PROCESS",
+               Diagnostic::Level::kError, __LINE__, {"cfg", "cli", "q", "srv", "p"});
 
-    GraphSpec split_client = GraphPoolSplit();
-    split_client.process_pool_bytes["p"] = 24576;
-    split_client.process_pool_bytes["q"] = 24575;
-    ExpectCode(keel::deploy::Validate(split_client), "E_POOL_TOO_SMALL", Diagnostic::Level::kError,
-               __LINE__, {"q", "24576", "请求段"});
-
-    // 两边都刚好够：通过。
-    GraphSpec exact = GraphPoolSplit();
-    exact.process_pool_bytes["p"] = 24576;
-    exact.process_pool_bytes["q"] = 24576;
-    ExpectNoError(keel::deploy::Validate(exact), __LINE__);
-
-    // 预算与加载期校验同口径：同一张图上服务段合计 = 49152 = 24576 + 24576。
-    const keel::ResourceBudget budget = keel::Compute(exact);
+    // 同进程图上服务段合计 = 49152 = 24576 + 24576，预算与加载期校验同口径。
+    GraphSpec same = GraphPoolServiceOnly();
+    same.process_pool_bytes["p"] = 49152;
+    const keel::ResourceBudget budget = keel::Compute(same);
     CHECK_EQ(budget.services.size(), size_t{1});
     if (!budget.services.empty()) {
         CHECK_EQ(budget.services[0].segment_bytes, uint64_t{49152});
@@ -734,7 +724,7 @@ void Dump() {
         {"E_SERVICE_UNKNOWN_CLIENT：拼错的客户端名", GraphUnknownClient},
         {"E_SERVICE_NAME_COLLIDES_CHANNEL：通道名就是服务通道名", GraphCollidesChannel},
         {"E_POOL_TOO_SMALL：服务段也算进内存池", GraphPoolServiceOnly},
-        {"E_POOL_TOO_SMALL：服务端与客户端分属两个进程", GraphPoolSplit},
+        {"E_GRAPH_CROSS_PROCESS：服务端与客户端分属两个进程", GraphPoolSplit},
     };
     for (const DumpCase& item : cases) {
         std::printf("== %s ==\n%s", item.title,

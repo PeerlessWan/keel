@@ -2,7 +2,7 @@
 # full_stack.yaml —— 一份"像真的"部署图：3 组件 / 2 通道 / 1 服务 / 2 执行器
 #     perception:  camera ──frames──> detector
 #     planning:                     detector ──tracks──> tracker
-#     service:     roi_hint        服务端 detector，客户端 tracker
+#     service:     roi_hint        服务端 detector，客户端 tracker（二者同属 planning）
 #
 # 服务调用的方向是**下游查询上游**（tracker 问 detector）。这不是随便放的：
 # `ctx.Call()` 在调用方的 Step 里同步阻塞，服务端必须在本拍更早的相位跑完，所以
@@ -146,7 +146,7 @@ components:
   # 能不能干净**：下游追赶一次发布只要 <= 10 ms，而下一个发布周期还有 30 ms，
   # keel-run 就是在这个空窗里停手的（见 tools/keel_run.cc 的排空窗口）。
   - name: detector
-    process: perception
+    process: planning
     period_ms: 5
     wcet_us: 500
     inputs: [frames]
@@ -156,7 +156,8 @@ components:
   # 汇：排空输入并记住 last_seq / gaps（序号间隔 = 丢帧数）。
   # 它同时是 roi_hint 的客户端：每拍对 detector 做一次**同步**服务调用（回显校验）。
   # 调用方在这里是数据流下游，服务端 detector 在上游——这正是相位调度唯一能成立的
-  # 方向（服务端先跑完，调用方再问）。wcet 的 500 us 包含这次往返（实测几十微秒）。
+  # 方向（服务端先跑完，调用方再问）。二者同属 planning：同步 RPC 不能跨进程。
+  # wcet 的 500 us 包含这次往返（实测几十微秒）。
   - name: tracker
     process: planning
     period_ms: 5
@@ -166,8 +167,9 @@ components:
 # ---------------------------------------------------------------- 服务
 #
 # 服务占用的通道不进 channels：它们由服务模块按 svc.roi_hint.{req,resp}.<槽位>
-# 派生，布局全由这里的四个数字决定。服务端所在进程必须先 Build（resp 段与唤醒
-# 信号量要先存在），BuildLaunchPlan 会把这条边算进进程启动顺序。
+# 派生，布局全由这里的四个数字决定。服务端与客户端必须同进程：同机跨进程同步
+# RPC 由 deploy::Validate 的 E_GRAPH_CROSS_PROCESS 拒绝。同一进程内服务端先
+# Build（resp 段与唤醒信号量要先存在），再打开客户端。
 #
 # timeout_ns 必须显式给：0 不是"用默认值"，而是"部署图没有默认值"（W_SERVICE_TIMEOUT_DEFAULT，
 # 运行期不带超时的 Call 会被拒绝）。它同时也是调用方阻塞的上限：graph.h 的

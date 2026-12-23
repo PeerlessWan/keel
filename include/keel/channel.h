@@ -37,6 +37,10 @@
 //
 //   认证回答"这帧是不是持钥方发的"。读路径另外按序号做新鲜性：同一读者上
 //   序号不前进的帧丢弃并计数。key id 仍按通道选项携带。
+//
+// 载荷加密（`ChannelOptions::encrypt`，ChaCha20-Poly1305，见 aead.h）：
+//   打开后槽内是 [密文][16 B tag]。nonce 由通道名哈希与环序号构成，禁止复用。
+//   缺 16 B 密钥创建失败；校验失败丢弃，不回退明文。与 Loan、帧认证互斥。
 
 #pragma once
 
@@ -54,6 +58,7 @@
 #include <utility>
 #include <vector>
 
+#include "keel/aead.h"
 #include "keel/dp/ring.h"
 #include "keel/e2e.h"
 #include "keel/e2e_auth.h"
@@ -165,7 +170,8 @@ struct ChannelOptions {
     bool notify = false;
     /// 用 hugetlb 2 MB 页映射段。默认关。打开后映射失败即创建失败。
     bool hugepage = false;
-    /// 载荷加密。默认关。打开后与 Loan 互斥；密钥不进 YAML。
+    /// 载荷加密（ChaCha20-Poly1305）。默认关。打开后与 Loan、帧认证互斥；
+    /// 缺 16 B 密钥创建失败。密钥不进 YAML。
     bool encrypt = false;
     const std::byte* encrypt_key = nullptr;
     size_t encrypt_key_size = 0;
@@ -263,34 +269,15 @@ inline size_t SlotBytes(const ChannelOptions& opts) {
         }
     }
     if (opts.encrypt) {
-        if (overhead > std::numeric_limits<size_t>::max() - 8) {
+        if (overhead > std::numeric_limits<size_t>::max() - aead::kTagSize) {
             return 0;
         }
-        overhead += 8;
+        overhead += aead::kTagSize;
     }
     if (opts.payload_bytes > std::numeric_limits<size_t>::max() - overhead) {
         return 0;
     }
     return opts.payload_bytes + overhead;
-}
-
-inline void EncryptKeystreamXor(const uint8_t* key, uint8_t* data, size_t len, uint64_t seq) {
-    size_t off = 0;
-    uint64_t block = 0;
-    while (off < len) {
-        uint8_t seed[16];
-        std::memcpy(seed, &seq, 8);
-        std::memcpy(seed + 8, &block, 8);
-        const uint64_t stream = e2e::SipHash24(key, 16, seed, sizeof seed);
-        uint8_t bytes[8];
-        std::memcpy(bytes, &stream, 8);
-        const size_t n = (len - off) < 8 ? (len - off) : 8;
-        for (size_t i = 0; i < n; ++i) {
-            data[off + i] = static_cast<uint8_t>(data[off + i] ^ bytes[i]);
-        }
-        off += n;
-        ++block;
-    }
 }
 
 /// 认证帧的 `data_id`：通道名的 16 位 FNV-1a 折叠。
@@ -1107,7 +1094,8 @@ private:
     /// （1 KB 约 98 ns，是 SipHash 370 ns 的 ~1/4），而读端**不算 CRC**
     /// （MAC 已覆盖，见 docs/72 §5 的决策）。
     dp::PublishStatus PublishEncrypted(const void* data, size_t len, dp::Overwrite policy) {
-        if (encrypt_buffer_.size() != slot_bytes_ || slot_bytes_ < 8 || len > opts_.payload_bytes) {
+        if (encrypt_buffer_.size() != slot_bytes_ || slot_bytes_ < aead::kTagSize ||
+            len > opts_.payload_bytes) {
             return dp::PublishStatus::kPayloadTooLarge;
         }
         std::memset(encrypt_buffer_.data(), 0, encrypt_buffer_.size());
@@ -1131,11 +1119,14 @@ private:
         } else if (len != 0 && data != nullptr) {
             std::memcpy(encrypt_buffer_.data(), data, len);
         }
-        const size_t user_bytes = slot_bytes_ - 8;
+        const size_t user_bytes = slot_bytes_ - aead::kTagSize;
         const uint64_t seq = ring_->latest_seq();
-        detail::EncryptKeystreamXor(encrypt_key_, encrypt_buffer_.data(), user_bytes, seq);
-        const uint64_t tag = e2e::SipHash24(encrypt_key_, 16, encrypt_buffer_.data(), user_bytes);
-        std::memcpy(encrypt_buffer_.data() + user_bytes, &tag, 8);
+        uint8_t nonce[aead::kNonceSize];
+        aead::ChannelNonce(opts_.name.data(), opts_.name.size(), seq, nonce);
+        if (!aead::Seal(encrypt_key_, nonce, encrypt_buffer_.data(), user_bytes,
+                        encrypt_buffer_.data(), encrypt_buffer_.size())) {
+            return dp::PublishStatus::kNotInitialized;
+        }
         return ring_->Publish(encrypt_buffer_.data(), slot_bytes_, policy);
     }
 
@@ -2020,17 +2011,16 @@ private:
         if (st != dp::ReadStatus::kOk) {
             return st;
         }
-        if (slot_bytes_ < 8) {
+        if (slot_bytes_ < aead::kTagSize) {
             return dp::ReadStatus::kNotInitialized;
         }
-        const size_t user_bytes = slot_bytes_ - 8;
-        uint64_t got = 0;
-        std::memcpy(&got, encrypt_buffer_.data() + user_bytes, 8);
-        const uint64_t expect = e2e::SipHash24(encrypt_key_, 16, encrypt_buffer_.data(), user_bytes);
-        if (got != expect) {
+        const size_t user_bytes = slot_bytes_ - aead::kTagSize;
+        uint8_t nonce[aead::kNonceSize];
+        aead::ChannelNonce(opts_.name.data(), opts_.name.size(), seq, nonce);
+        if (!aead::OpenInPlace(encrypt_key_, nonce, encrypt_buffer_.data(), slot_bytes_)) {
+            NoteBad();
             return dp::ReadStatus::kCorrupt;
         }
-        detail::EncryptKeystreamXor(encrypt_key_, encrypt_buffer_.data(), user_bytes, seq);
         if (opts_.header) {
             detail::MessageHeader header;
             std::memcpy(&header, encrypt_buffer_.data(), detail::kMessageHeaderBytes);

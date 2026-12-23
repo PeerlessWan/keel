@@ -147,6 +147,10 @@ struct MergerOptions {
     size_t depth = 16;           // 输出通道槽位数（必须是 2 的幂）
     /// 各路的时间对齐窗口：只有时间戳落在同一窗口内的输入才会被合并。
     uint64_t sync_window_ns = 50ull * 1000 * 1000;  // 50 ms
+    size_t max_subscribers = 8;  // 输出通道读者槽；部署装配时跟 ChannelSpec 对齐
+    Delivery delivery = Delivery::kLatest;
+    /// 输出通道的其余布局（header/notify/encrypt 等）。name 为空时只用上面的字段。
+    ChannelOptions output_layout;
 };
 
 namespace merger_detail {
@@ -258,6 +262,9 @@ public:
         if (!merger_detail::IsPowerOfTwo(opts.depth)) {
             return std::nullopt;
         }
+        if (opts.max_subscribers == 0) {
+            return std::nullopt;
+        }
 
         Merger merger;
         merger.opts_ = opts;
@@ -340,6 +347,9 @@ public:
     /// 里读到的帧总能得到一次配对机会（超期检查只针对上一轮遗留的帧）。
     size_t Poll() {
         if (!started_) {
+            if (inputs_.empty()) {
+                return 0;
+            }
             started_ = true;
             output_ready_ = Start();
         }
@@ -394,12 +404,12 @@ public:
     /// Start 之后返回值就是实际布局；Start 之前给出的是"按当前输入路数算出的
     /// 布局"（路数还可能变），因此不要据此提前派发订阅者。
     ChannelOptions output_options() const {
-        ChannelOptions out;
+        ChannelOptions out = opts_.output_layout;
         out.name = opts_.output_channel;
         out.payload_bytes = kHeaderBytes + inputs_.size() * opts_.payload_bytes;
         out.depth = opts_.depth;
-        out.max_subscribers = kOutputMaxSubscribers;
-        out.delivery = Delivery::kLatest;
+        out.max_subscribers = opts_.max_subscribers;
+        out.delivery = opts_.delivery;
         return out;
     }
 

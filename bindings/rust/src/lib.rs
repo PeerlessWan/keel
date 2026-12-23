@@ -46,6 +46,36 @@ extern "C" {
     ) -> c_int;
     pub fn keel_subscriber_release(subscriber: *mut c_void);
     pub fn keel_subscriber_destroy(subscriber: *mut c_void);
+    pub fn keel_subscriber_wait(subscriber: *mut c_void, timeout_ns: u64) -> c_int;
+    pub fn keel_channel_options_init(options: *mut KeelChannelOptions);
+    pub fn keel_publisher_create_v2(
+        options: *const KeelChannelOptions,
+        out: *mut *mut c_void,
+    ) -> c_int;
+    pub fn keel_subscriber_open_v2(
+        options: *const KeelChannelOptions,
+        out: *mut *mut c_void,
+    ) -> c_int;
+}
+
+#[repr(C)]
+pub struct KeelChannelOptions {
+    pub struct_size: usize,
+    pub name: *const c_char,
+    pub payload_bytes: usize,
+    pub depth: usize,
+    pub max_subscribers: usize,
+    pub delivery: c_int,
+    pub lease_timeout_ns: u64,
+    pub header: c_int,
+    pub notify: c_int,
+    pub auth: c_int,
+    pub integrity: c_int,
+    pub encrypt: c_int,
+    pub auth_key: *const c_void,
+    pub auth_key_size: usize,
+    pub encrypt_key: *const c_void,
+    pub encrypt_key_size: usize,
 }
 
 #[link(name = "keel_c")]
@@ -147,10 +177,79 @@ impl Drop for Scheduler {
 
 impl Publisher {
     pub fn create(name: &str, payload_bytes: usize) -> Result<Self, c_int> {
+        Self::create_with(
+            name,
+            payload_bytes,
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+        )
+    }
+
+    pub fn create_with(
+        name: &str,
+        payload_bytes: usize,
+        depth: usize,
+        delivery: c_int,
+        notify: c_int,
+        auth: c_int,
+        integrity: c_int,
+        encrypt: c_int,
+        auth_key: *const c_void,
+        auth_key_size: usize,
+        encrypt_key: *const c_void,
+        encrypt_key_size: usize,
+    ) -> Result<Self, c_int> {
         let mut raw = ptr::null_mut();
         let c_name = std::ffi::CString::new(name).map_err(|_| -1)?;
-        let rc = unsafe {
-            keel_publisher_create(c_name.as_ptr(), payload_bytes, 4, 1, &mut raw)
+        let rc = if notify == 0
+            && auth == 0
+            && integrity == 0
+            && encrypt == 0
+            && auth_key.is_null()
+            && encrypt_key.is_null()
+        {
+            unsafe { keel_publisher_create(c_name.as_ptr(), payload_bytes, depth, delivery, &mut raw) }
+        } else {
+            let mut opts = KeelChannelOptions {
+                struct_size: 0,
+                name: ptr::null(),
+                payload_bytes: 0,
+                depth: 0,
+                max_subscribers: 0,
+                delivery: 0,
+                lease_timeout_ns: 0,
+                header: 0,
+                notify: 0,
+                auth: 0,
+                integrity: 0,
+                encrypt: 0,
+                auth_key: ptr::null(),
+                auth_key_size: 0,
+                encrypt_key: ptr::null(),
+                encrypt_key_size: 0,
+            };
+            unsafe { keel_channel_options_init(&mut opts) };
+            opts.name = c_name.as_ptr();
+            opts.payload_bytes = payload_bytes;
+            opts.depth = depth;
+            opts.delivery = delivery;
+            opts.notify = notify;
+            opts.auth = auth;
+            opts.integrity = integrity;
+            opts.encrypt = encrypt;
+            opts.auth_key = auth_key;
+            opts.auth_key_size = auth_key_size;
+            opts.encrypt_key = encrypt_key;
+            opts.encrypt_key_size = encrypt_key_size;
+            unsafe { keel_publisher_create_v2(&opts, &mut raw) }
         };
         if rc != 0 {
             return Err(rc);
@@ -209,15 +308,79 @@ impl Drop for Publisher {
 
 impl Subscriber {
     pub fn open(name: &str, payload_bytes: usize) -> Result<Self, c_int> {
+        Self::open_with(name, payload_bytes, 4, 1, 0, 0, 0, 0, ptr::null(), 0, ptr::null(), 0)
+    }
+
+    pub fn open_with(
+        name: &str,
+        payload_bytes: usize,
+        depth: usize,
+        delivery: c_int,
+        notify: c_int,
+        auth: c_int,
+        integrity: c_int,
+        encrypt: c_int,
+        auth_key: *const c_void,
+        auth_key_size: usize,
+        encrypt_key: *const c_void,
+        encrypt_key_size: usize,
+    ) -> Result<Self, c_int> {
         let mut raw = ptr::null_mut();
         let c_name = std::ffi::CString::new(name).map_err(|_| -1)?;
-        let rc = unsafe {
-            keel_subscriber_open(c_name.as_ptr(), payload_bytes, 4, 1, &mut raw)
+        let rc = if notify == 0
+            && auth == 0
+            && integrity == 0
+            && encrypt == 0
+            && auth_key.is_null()
+            && encrypt_key.is_null()
+        {
+            unsafe { keel_subscriber_open(c_name.as_ptr(), payload_bytes, depth, delivery, &mut raw) }
+        } else {
+            let mut opts = KeelChannelOptions {
+                struct_size: 0,
+                name: ptr::null(),
+                payload_bytes: 0,
+                depth: 0,
+                max_subscribers: 0,
+                delivery: 0,
+                lease_timeout_ns: 0,
+                header: 0,
+                notify: 0,
+                auth: 0,
+                integrity: 0,
+                encrypt: 0,
+                auth_key: ptr::null(),
+                auth_key_size: 0,
+                encrypt_key: ptr::null(),
+                encrypt_key_size: 0,
+            };
+            unsafe { keel_channel_options_init(&mut opts) };
+            opts.name = c_name.as_ptr();
+            opts.payload_bytes = payload_bytes;
+            opts.depth = depth;
+            opts.delivery = delivery;
+            opts.notify = notify;
+            opts.auth = auth;
+            opts.integrity = integrity;
+            opts.encrypt = encrypt;
+            opts.auth_key = auth_key;
+            opts.auth_key_size = auth_key_size;
+            opts.encrypt_key = encrypt_key;
+            opts.encrypt_key_size = encrypt_key_size;
+            unsafe { keel_subscriber_open_v2(&opts, &mut raw) }
         };
         if rc != 0 {
             return Err(rc);
         }
         Ok(Subscriber(raw))
+    }
+
+    pub fn wait(&self, timeout_ns: u64) -> Result<(), c_int> {
+        let rc = unsafe { keel_subscriber_wait(self.0, timeout_ns) };
+        if rc != 0 {
+            return Err(rc);
+        }
+        Ok(())
     }
 
     pub fn read_frame(&self, buf: &mut [u8]) -> Result<u64, c_int> {

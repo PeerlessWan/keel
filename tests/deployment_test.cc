@@ -538,6 +538,28 @@ void TestTypeWatchdogAndServiceBudget() {
     CHECK(out[15] == 0);
 }
 
+void TestMergeFromValidate() {
+    ChannelSpec lidar = Channel("lidar", 64, 4, Delivery::kQueue, 2);
+    ChannelSpec camera = Channel("camera", 64, 4, Delivery::kQueue, 2);
+    ChannelSpec fused = Channel("fused", 16 + 2 * 64, 4, Delivery::kLatest, 1);
+    fused.merge_from = {"lidar", "camera"};
+    const GraphSpec ok = MakeGraph(
+        {lidar, camera, fused},
+        {Component("lidar_pub", "ecu", {}, {"lidar"}), Component("camera_pub", "ecu", {}, {"camera"}),
+         Component("fusion", "ecu", {"fused"}, {})});
+    ExpectNoError(keel::deploy::Validate(ok), __LINE__);
+
+    GraphSpec with_pub = ok;
+    with_pub.components.push_back(Component("other", "ecu", {}, {"fused"}));
+    ExpectCode(keel::deploy::Validate(with_pub), "E_MERGE_PUBLISHER", Diagnostic::Level::kError,
+               __LINE__, {"fused"});
+
+    GraphSpec bad_layout = ok;
+    bad_layout.channels[2].payload_bytes = 64;
+    ExpectCode(keel::deploy::Validate(bad_layout), "E_MERGE_LAYOUT", Diagnostic::Level::kError,
+               __LINE__, {"fused"});
+}
+
 void TestSubscriberCapacityAndEmptyProcess() {
     const GraphSpec tight =
         MakeGraph({Channel("scan", 64, 4, Delivery::kQueue, 1)},
@@ -573,6 +595,7 @@ int main() {
     TestPoolMatchesRealLayout();
     TestWarnings();
     TestTypeWatchdogAndServiceBudget();
+    TestMergeFromValidate();
     TestSubscriberCapacityAndEmptyProcess();
 
     if (g_failures != 0) {

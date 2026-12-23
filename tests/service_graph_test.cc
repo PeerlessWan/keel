@@ -608,6 +608,33 @@ void TestValidateCrossProcessCycle() {
 
 // 服务声明本身坏掉时（无 server / 未知 client）不该再多报一条 E_CYCLE：
 // 根因已经报过，重复报只会让人以为有两个问题。
+void TestValidateCrossProcessSyncRpc() {
+    std::printf("== Validate：同机跨进程同步 RPC 拒绝\n");
+    const GraphSpec cross = MakeGraph(
+        {}, {Component("A", "p1", {}, {}), Component("B", "p2", {}, {})},
+        {Service("pose", "B", {"A"})});
+    ExpectCode(keel::deploy::Validate(cross), "E_GRAPH_CROSS_PROCESS", Diagnostic::Level::kError,
+               __LINE__, {"pose", "A", "B", "异步请求/响应"});
+
+    const GraphSpec local = MakeGraph(
+        {}, {Component("A", "p", {}, {}), Component("B", "p", {}, {})},
+        {Service("pose", "B", {"A"})});
+    ExpectNoError(keel::deploy::Validate(local), __LINE__);
+
+    const GraphSpec async_channel = MakeGraph(
+        {Channel("pose_req")},
+        {Component("A", "p1", {}, {"pose_req"}), Component("B", "p2", {"pose_req"}, {})},
+        {});
+    ExpectNoError(keel::deploy::Validate(async_channel), __LINE__);
+    for (const Diagnostic& diagnostic : keel::deploy::Validate(async_channel)) {
+        ++g_checks;
+        if (diagnostic.code == "E_GRAPH_CROSS_PROCESS") {
+            Fail(__FILE__, __LINE__, "跨进程异步通道不该报 E_GRAPH_CROSS_PROCESS");
+            break;
+        }
+    }
+}
+
 void TestValidateCycleNotDuplicatedOnBadService() {
     std::printf("== Validate：服务声明本身坏掉时不多报 E_CYCLE\n");
     const GraphSpec no_server = MakeGraph(
@@ -657,6 +684,7 @@ int main() {
         {"Validate 服务环", TestValidateServiceCycles},
         {"Validate 跨进程环", TestValidateCrossProcessCycle},
         {"Validate 坏服务不多报", TestValidateCycleNotDuplicatedOnBadService},
+        {"Validate 跨进程同步 RPC", TestValidateCrossProcessSyncRpc},
     };
     for (const CaseEntry& entry : cases) {
         g_case = entry.name;

@@ -287,7 +287,7 @@ expect_grep "detector 绑 core 3" "$TMP/plan-base.log" 'core 3 <- detector'
 expect_grep "基础图里 tracker 不绑核" "$TMP/plan-base.log" '不绑核 <- tracker'
 # 周期与频率：40 ms = 25 Hz（camera），5 ms = 200 Hz（detector / tracker）。
 expect_grep "camera 周期 40 ms / 25 Hz" "$TMP/plan-base.log" 'camera +perception +40\.00 +25\.00'
-expect_grep "detector 周期 5 ms / 200 Hz" "$TMP/plan-base.log" 'detector +perception +5\.00 +200\.00'
+expect_grep "detector 周期 5 ms / 200 Hz" "$TMP/plan-base.log" 'detector +planning +5\.00 +200\.00'
 # 执行器字段：fifo / 优先级 80 / 预算（wcet_us 1500 -> 1500 us）。
 expect_grep "camera 走 io_exec + fifo + 优先级 80" "$TMP/plan-base.log" 'io_exec +2 +fifo +80'
 expect_grep "camera 预算 1500 us" "$TMP/plan-base.log" 'camera .* fifo +80 +1500$'
@@ -422,7 +422,7 @@ expect_status "--profile prod --print-plan -> 0" "$st" 0
 
 # dev 把三个周期放慢到 100 / 10 / 10 ms，prod 保持 40 / 5 / 5 ms。
 expect_grep "dev 计划里 camera 是 100 ms / 10 Hz" "$TMP/plan-dev.log" 'camera +perception +100\.00 +10\.00'
-expect_grep "dev 计划里 detector 是 10 ms / 100 Hz" "$TMP/plan-dev.log" 'detector +perception +10\.00 +100\.00'
+expect_grep "dev 计划里 detector 是 10 ms / 100 Hz" "$TMP/plan-dev.log" 'detector +planning +10\.00 +100\.00'
 expect_grep "prod 计划里 camera 仍是 40 ms / 25 Hz" "$TMP/plan-prod.log" 'camera +perception +40\.00 +25\.00'
 # 两个 profile 都把 tracker 物化到 compute_exec（pool 的第二颗核 core 4）——
 # 基础图里 tracker 是不绑核的，这一条是"profile 能改部署"的直接证据。
@@ -453,10 +453,10 @@ section "--process 过滤（分进程部署的单侧计划）"
 st=0
 capture "$TMP/plan-planning.log" "$RUN" --config "$CONFIG" --process planning --print-plan || st=$?
 expect_status "--process planning --print-plan -> 0" "$st" 0
-expect_grep "只起该进程的组件" "$TMP/plan-planning.log" '只起该进程的 1 个组件'
-expect_grep "别的进程的组件被跳过" "$TMP/plan-planning.log" '跳过（别的进程）：camera、detector'
-expect_grep "只剩 1 条调度线程（服务端在别的进程）" "$TMP/plan-planning.log" \
-    '线程 +2 条 = 主线程 1 \+ 调度 1 \+ 服务 Poll 0'
+expect_grep "只起该进程的组件" "$TMP/plan-planning.log" '只起该进程的 2 个组件'
+expect_grep "别的进程的组件被跳过" "$TMP/plan-planning.log" '跳过（别的进程）：camera'
+expect_grep "planning 含 detector/tracker 与同进程服务 Poll" "$TMP/plan-planning.log" \
+    '线程 +4 条 = 主线程 1 \+ 调度 2 \+ 服务 Poll 1'
 expect_grep "不启动别的部署进程" "$TMP/plan-planning.log" '不启动：perception'
 
 # ---------------------------------------------------------------- 8. 退出码 3 / 4 / 5
@@ -617,7 +617,7 @@ show "插件端到端（camera=plugin_source / detector=plugin_plus_one）" "$TM
 expect_grep "报告里 camera 的实现是插件" "$TMP/plugin-run.log" \
     'camera（perception，实现 plugin_source）'
 expect_grep "报告里 detector 的实现是插件" "$TMP/plugin-run.log" \
-    'detector（perception，实现 plugin_plus_one）'
+    'detector（planning，实现 plugin_plus_one）'
 # 插件自己的流计数：源发 1000，滤镜读 1000 发 1001。这两个数都是插件里的成员
 # 变量（不是运行期替它算的），所以这一行就是"+1 发生在插件代码里"的直接证据。
 expect_grep "插件源发出的值 = 1000" "$TMP/plugin-run.log" \
@@ -640,7 +640,7 @@ else
 fi
 # 服务调用也穿过了模块边界：tracker（内置 sink）是 roi_hint 的客户端，它每拍在
 # 自己的 Step 里调 ctx.Call；服务端是运行期按图建的那一个（handler 仍是 runtime.h
-# 的默认回显，这次跑在 perception 进程的 poll 线程上）。
+# 的默认回显，这次跑在 planning 进程的 poll 线程上）。
 plugin_svc_ok=$(field_value "$TMP/plugin-run.log" '^  tracker +steps=' 6)
 plugin_handled=$(extract_int "$TMP/plugin-run.log" 'handled=[0-9]+')
 if [[ -n "$plugin_svc_ok" && "$plugin_svc_ok" -gt 0 && -n "$plugin_handled" && "$plugin_handled" -gt 0 ]]; then
