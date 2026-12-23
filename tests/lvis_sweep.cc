@@ -46,7 +46,7 @@
 //   lvis_sweep --plan extras    # 定时器底噪 / RT 尝试 / 长跑 / futex / 睡眠对拍
 //   lvis_sweep --plan all --json out.json
 //
-// 三态退出约定（见 docs/74-silent-pass.md，与 lat_1mb / jit_w5 的 0/非 0 对齐）
+// 三态退出约定（见 docs/48-silent-pass.md，与 lat_1mb / jit_w5 的 0/非 0 对齐）
 // ---------------------------------------------------------------------------
 //   0   **跑了并产生了测量**，或**环境确实不满足**：后者打印 `[skip] <原因>` 并
 //       计入跳过数；如果**全部** case 都跳过，末尾会打一行

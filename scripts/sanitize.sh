@@ -29,7 +29,7 @@
 #     地址随机化，否则 runtime 会在启动时 FATAL: unexpected memory mapping。
 #     脚本默认检测并自动加这层包装（可用 --no-setarch 关掉）。
 #   * 这里**没有**任何 suppression 文件：ASan/TSan 的每一条报告都要能归因到
-#     真问题或已被论证的误报（见 docs/30-sanitizers.md）。
+#     真问题或已被论证的误报（见 docs/47-sanitizers.md）。
 #   * TSan 构建曾经编译不过：GCC 的 TSan 仪器化不支持 std::atomic_thread_fence，
 #     `-Werror` 下直接 -Werror=tsan。ring.h / discovery.h 的 seqlock 屏障因此改为
 #     走 include/keel/detail/seqlock_barrier.h（TSan 下是等价的 acq_rel RMW），

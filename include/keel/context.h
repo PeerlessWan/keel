@@ -1,6 +1,6 @@
 // Keel 运行期上下文（Context / ComponentContext）——把部署图装配成真实通道。
 //
-// 解决的问题（docs/25-api-drift.md §5.2、docs/02-api.md §14 U-05）：
+// 解决的问题（docs/02-api.md §5.2、docs/02-api.md §14 U-05）：
 // 设计稿有 28 处 ctx./cfg. 调用点，实现里只有一个无参的 Component::Step()。
 // 每个组件各自调用 Publisher::Create / Subscriber::Open，意味着：
 //   - 同一组通道参数要在部署图与组件代码里各写一遍（robot_app.cc 的 ChannelDef
@@ -59,7 +59,7 @@
 //   - `ShouldAbort`：读 `Context::BindStopFlag(std::atomic<bool>*)` 绑定的停止标志。
 //     executor.h 的 `Executor` 自己没有停止标志，约定见 Context::BindStopFlag 注释。
 //   - `Get<T>`：类型化零拷贝借用（`Subscriber::Borrow` + `Frame<T>`）。能校验什么、
-//     不能校验什么见下面 §"类型化读取的边界"以及 docs/27-context.md §4.4。
+//     不能校验什么见下面 §"类型化读取的边界"以及 docs/17-context.md §4.4。
 //   - `Call`：按部署图里的 `deploy::ServiceSpec` 调服务。超时、权限、尺寸三条规则
 //     都收在 Build/调用两处（见下面 §"服务调用"）。
 //
@@ -102,8 +102,8 @@
 //
 //   失败语义（`ContextCallResult::Status`）：kOk / kTimeout / kQueueFull / kTooSmall /
 //   kServerError / kNotBound / kNotClient / kTypeMismatch / kVersionMismatch。具体到
-//   service.h 的映射与诊断见 docs/27-context.md §2.5（状态表）与 §8（与设计稿的差距）；
-//   服务载荷类型这一层见 docs/65-service-type.md。
+//   service.h 的映射与诊断见 docs/17-context.md §2.5（状态表）与 §8（与设计稿的差距）；
+//   服务载荷类型这一层见 docs/41-service-type.md。
 //
 // 未实现（明确记录，不假装有）：
 //   - ChannelSpec.lease_timeout_ns 为 0 时仍用 ChannelOptions 的默认租约（200 ms）。
@@ -117,7 +117,7 @@
 //   - 发现是可选的：ContextOptions.discovery 非空时，订阅端在租约内等待发布端
 //     登记并建段；指针为空时仍要求段已经存在（单进程测试不睡眠）。
 //   - 没有 Config（设计稿的声明式容器）：类型化端口在 ports.h 里（`ports::InputPort<T>`
-//     / `ports::OutputPort<T>` / `ports::ComponentPorts`，见 docs/27-context.md §4.5），
+//     / `ports::OutputPort<T>` / `ports::ComponentPorts`，见 docs/17-context.md §4.5），
 //     但参数仍是一个进程一份 ParamSet，不是每组件一份；QoS/时钟也不在 Config 里。
 //   - 服务载荷的类型只校验"声明的类型"：`ServiceSpec::request_type/response_type`
 //     为空时（旧图）这一端不参与校验，两端都不声明就与升版本前完全一致。运行期
@@ -237,7 +237,7 @@ inline int HexNibble(char c) {
 /// （不留下半截密钥——半截密钥比没有密钥更糟）。
 ///
 /// 为什么只提供"解析"、不提供"读取"：**从哪里读密钥是供应流程的策略**。本库
-/// 不读文件、不读环境变量（与 e2e_auth.h 的约定一致，docs/62 §4）。应用启动时
+/// 不读文件、不读环境变量（与 e2e_auth.h 的约定一致，docs/38 §4）。应用启动时
 /// 自己决定读 0600 文件、环境变量还是 KMS，把结果交给 `AuthKeyring::Set`。
 inline bool ParseAuthKeyHex(const std::string& text, std::byte* out) {
     if (out == nullptr) {
@@ -277,14 +277,14 @@ inline bool ParseAuthKeyHex(const std::string& text, std::byte* out) {
 ///
 /// 为什么不放部署图（本层最重要的决策）：部署图会被复制、打印进诊断、进日志、
 /// 进版本库、进 CI 缓存。密钥一旦在那里，SipHash 的 128 位密钥就等于公开——
-/// docs/62 §4 明确禁止。因此：
+/// docs/38 §4 明确禁止。因此：
 ///   - 部署图只写"这条通道要认证"（`ChannelSpec::auth`）；
 ///   - 密钥在进程启动时由供应流程读入（0600 密钥文件 / 环境变量 / KMS），
 ///     放进 `AuthKeyring`，通过 `ContextOptions::auth_keys` 交给 Build；
 ///   - Build 期解析每条认证通道的密钥，缺一条就**拒绝启动**
 ///     （`E_CONTEXT_AUTH_KEY_MISSING`），绝不降级成 `auth: none`。
 ///
-/// 威胁模型与三种来源的取舍见 docs/72 §2（表：环境变量 / 文件 / KMS 各自挡住
+/// 威胁模型与三种来源的取舍见 docs/46 §2（表：环境变量 / 文件 / KMS 各自挡住
 /// 什么、向谁暴露）。要点：环境变量对**同 uid 的任何进程**可见
 /// （`/proc/<pid>/environ`），只适合开发机；产线用 0600 root 文件或 KMS。
 ///
@@ -437,7 +437,7 @@ public:
     }
 
     /// 清零并清空（析构时自动调用）。尽力而为：挡不住 core dump / swap，见
-    /// docs/62 §4。
+    /// docs/38 §4。
     void Clear() {
         for (auto& entry : keys_) {
             UnlockEntry(entry.second);
@@ -970,7 +970,7 @@ public:
     ///     PoseSwapped 都是 32 B）在这里被拦住，不花一次调用；
     ///   - **运行期**：请求/响应头里的 `type_hash` 与两端声明的 `TypeId` 不符 →
     ///     `kTypeMismatch`；协议版本不同 → `kVersionMismatch`。对端字节不会被按本端
-    ///     布局解释（详见 docs/65-service-type.md）。
+    ///     布局解释（详见 docs/41-service-type.md）。
     ///
     /// 线程：同一个 `ComponentContext` 的 `Call` 不能并发（`ServiceClient` 非线程
     /// 安全，与 Publish/Loan 的边界一致）；不同组件的 `Call` 可以并发，因为它们
@@ -1012,7 +1012,7 @@ public:
     ///
     /// **不能校验的**：`T` 的字段布局本身。C++17 没有反射，`sizeof` 相同、字段换序的
     /// 类型（Sample / SampleSwapped）在运行期无法区分——要么在 `PortAccess::type`
-    /// 里声明 TypeDesc 让 Build 拦住，要么接受这个风险。详见 docs/27-context.md §4.4。
+    /// 里声明 TypeDesc 让 Build 拦住，要么接受这个风险。详见 docs/17-context.md §4.4。
     template <typename T>
     Frame<T> Get(const char* channel, const idl::TypeDesc* type = nullptr) {
         static_assert(idl::IsZeroCopySafe<T>(),
@@ -1082,7 +1082,7 @@ struct ContextOptions {
 
     /// 认证密钥环（**不拥有**，必须比 Context 活得久）。0 = 没有注入任何密钥。
     ///
-    /// 部署图只声明 `ChannelSpec::auth`，密钥只从这里来（docs/62 §4 禁止密钥进
+    /// 部署图只声明 `ChannelSpec::auth`，密钥只从这里来（docs/38 §4 禁止密钥进
     /// 部署图）。声明了认证的通道在这里找不到 16 B 密钥时，Build 失败
     /// （`E_CONTEXT_AUTH_KEY_MISSING`）——**不会**降级成 `auth: none`。
     ///
@@ -1090,7 +1090,7 @@ struct ContextOptions {
     ///   - 产线：0600 root 拥有的密钥文件，在降权之前读入；
     ///   - 开发机：`keys.SetHex("scan", std::getenv("KEEL_AUTH_KEY_SCAN"))`；
     ///   - 强模型：KMS/HSM 在 provisioning 时下发到 tmpfs。
-    /// 威胁模型见 docs/72 §2。
+    /// 威胁模型见 docs/46 §2。
     const AuthKeyring* auth_keys = nullptr;
 
     /// 非空时：发布端 Build 成功后 Register，订阅端打开失败则在租约内轮询 Find。
@@ -1331,7 +1331,7 @@ inline const char* ReadStatusName(dp::ReadStatus status) {
         case dp::ReadStatus::kTorn:
             return "kTorn（帧被写者覆盖，内容不完整）";
         case dp::ReadStatus::kCorrupt:
-            // 槽位完整性校验（ring.h，docs/71）检出坏数据：与 kTorn（竞争覆盖）
+            // 槽位完整性校验（ring.h，docs/45）检出坏数据：与 kTorn（竞争覆盖）
             // 不同，这是"帧真的坏了"，调用方的缓冲区一个字节都没被写。
             return "kCorrupt（槽位 CRC 校验失败，数据已损坏）";
         case dp::ReadStatus::kPoisoned:
@@ -1561,7 +1561,7 @@ struct Context::Impl {
                 return {Status::kTooSmall, 0};
             }
 
-            // 3. 交给 ServiceClient。状态映射见 docs/27-context.md §2.5。
+            // 3. 交给 ServiceClient。状态映射见 docs/17-context.md §2.5。
             //    truncated_responses() 是 service.h 对"handler 返回超过 response_bytes"
             //    的计数：服务端会把它截断后按 kOk 发回，客户端只能靠这个计数器发现
             //    违约。部署层的 response_bytes 是硬承诺，违约要报 kServerError，
@@ -2060,7 +2060,7 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
                     "（merger.h 的 Merger）；many 字段只能写 false"));
         }
 
-        // 数据面是单写者环（docs/15 §3）。Validate 已在部署层用 E_MULTI_PUBLISHER /
+        // 数据面是单写者环（docs/12 §3）。Validate 已在部署层用 E_MULTI_PUBLISHER /
         // E_MANY_UNSUPPORTED 拦过，Build 又无条件调用 Validate，所以这里正常路径
         // 不会触发。保留它是装配层的最后一道防线——硬装配两个 Publisher 写同一个
         // 段时，先建的那个赢、后建的 Create 失败，且写者之间没有任何互斥。错误
@@ -2098,7 +2098,7 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
 
         // 帧认证：图里声明了 auth，装配层就必须给出 16 B 密钥。缺密钥是**启动
         // 失败**，不是"悄悄不认证"——后者会让一张以为开了认证的图跑在 F04 的
-        // 敞口上（docs/52）。部署图永远不含密钥本身（docs/62 §4）。
+        // 敞口上（docs/29）。部署图永远不含密钥本身（docs/38 §4）。
         if (deploy::IsValidAuthMode(channel.auth) && channel.auth != deploy::AuthMode::kNone) {
             size_t key_size = 0;
             const std::byte* key = context_options.auth_keys == nullptr
@@ -2113,7 +2113,7 @@ inline std::optional<Context> Context::BuildImpl(const deploy::GraphSpec& spec,
                              ? "（没有提供 ContextOptions::auth_keys）"
                              : "（AuthKeyring 里没有这条通道；已注入的通道：" +
                                    context_options.auth_keys->Describe() + "）") +
-                        "。密钥不进部署图（docs/62 §4），请在进程启动时从密钥文件/"
+                        "。密钥不进部署图（docs/38 §4），请在进程启动时从密钥文件/"
                         "环境变量/KMS 读到后放进 AuthKeyring；**不会**降级成 auth=none"));
             }
         }

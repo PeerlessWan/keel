@@ -46,7 +46,7 @@
 // 与 ASan / TSan 的关系：两者都自带分配器（TSan 同样接管 malloc/free），glibc
 // 堆基本是空的，mallinfo2 差分在这种构建下没有意义（HeapTrackingAvailable()
 // 因此返回 false）。这类构建请依赖 LSan / TSan 自己的报告，见
-// scripts/leakcheck.sh 与 docs/30-sanitizers.md。UBSan 不接管分配器，不在此列。
+// scripts/leakcheck.sh 与 docs/47-sanitizers.md。UBSan 不接管分配器，不在此列。
 
 #pragma once
 

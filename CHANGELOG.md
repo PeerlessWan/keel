@@ -4,7 +4,7 @@
 
 ## [0.1.0] — 2026-12-23
 
-首个对外版本。平台：Linux（x86-64 / aarch64）。完整说明见 [docs/91-release-v0.1.0.md](docs/91-release-v0.1.0.md)。
+首个对外版本。平台：Linux（x86-64 / aarch64）。完整说明见 [docs/54-release-v0.1.0.md](docs/54-release-v0.1.0.md)。
 
 ### 功能
 
@@ -25,7 +25,7 @@
 
 ### 性能
 
-- 本版不把性能优化当作发布门槛。台账数字见 [docs/90-p0p1-perf.md](docs/90-p0p1-perf.md) 与 `metrics/measured.json`。
+- 本版不把性能优化当作发布门槛。台账数字见 [docs/53-p0p1-perf.md](docs/53-p0p1-perf.md) 与 `metrics/measured.json`。
 - M-CMP-01 同口径比值 1.0097，目标 0.85，仍 FAIL。
 
 ### 已知缺口

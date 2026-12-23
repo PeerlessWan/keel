@@ -658,7 +658,7 @@ inline size_t SerializeSpdp(void* out, size_t cap, const Header& header,
 /// 载荷必须是 PL_CDR_LE / PL_CDR_BE 的 ParameterList。成功返回 true 并写满
 /// header / proxy / sequence_number（后两个可传 nullptr）；失败返回 false 且
 /// 不写输出。注意：底层 ParseData 只接受「Header + 恰好一个 DATA」，对端若先
-/// 发 INFO_TS 会被拒绝（见 docs/76-rtps.md §9）。
+/// 发 INFO_TS 会被拒绝（见 docs/49-rtps.md §9）。
 inline bool ParseSpdp(const void* in, size_t len, Header* header, ParticipantProxyData* proxy,
                       uint64_t* sequence_number, const char** error = nullptr) noexcept;
 
@@ -1340,7 +1340,7 @@ inline bool ParseSpdpParameterList(const void* in, size_t len, ParticipantProxyD
                     return detail::SpdpFailBool(error, "SPDP: PID_PARTICIPANT_GUID 的 length < 16");
                 }
                 // 后 4 字节是 EntityId。规范要求是 ENTITYID_PARTICIPANT；本实现
-                // 只取前缀、不校验它（宽松，见 docs/76-rtps.md §10）。
+                // 只取前缀、不校验它（宽松，见 docs/49-rtps.md §10）。
                 std::memcpy(parsed.guid_prefix.data(), view.value, parsed.guid_prefix.size());
                 saw_guid = true;
                 break;

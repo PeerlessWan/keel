@@ -208,7 +208,7 @@ inline PublishStatus Ring::Publish(const void* data, size_t len, Overwrite polic
     //
     // 中间那次屏障不能省：没有它，"写入中"这一笔有可能晚于载荷写被别的核看到，
     // 于是读者可能拿到旧稳定标记 + 半新半旧的载荷，两次比较都通过。x86 TSO
-    // 下它是空操作，ARM64 上是 dmb ish（见 docs/26-loan.md §3.2）。
+    // 下它是空操作，ARM64 上是 dmb ish（见 docs/16-loan.md §3.2）。
     mark(idx).store((seq << 1) | 1, std::memory_order_relaxed);
     keel::detail::SeqlockWriteBarrier();
     std::byte* slot = payload() + idx * layout_.slot_size;

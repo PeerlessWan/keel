@@ -9,12 +9,12 @@
 // 段上的读者槽 = max_subscribers + 2 个调试名额；应用订阅者只用前面那一段。
 // 静默接受错配的布局会导致读到垃圾数据。
 //
-// 两条零拷贝路径，方向相反、语义不同（规格见 docs/26-loan.md）：
+// 两条零拷贝路径，方向相反、语义不同（规格见 docs/16-loan.md）：
 //   - 读侧 `Borrow`/`Release`：原地借出已发布的帧。钉槽期间写者不能覆盖该槽；
 //   - 写侧 `LoanSlot`/`Commit`/`Discard`：写时预留槽位，写进去的字节就是读者
-//     看到的字节。两种投递语义都支持，代价见 docs/26-loan.md §6。
+//     看到的字节。两种投递语义都支持，代价见 docs/16-loan.md §6。
 //
-// 帧认证（`e2e_auth.h` 接线，2026-12-16 补；判据与决策见 docs/72-channel-auth.md）：
+// 帧认证（`e2e_auth.h` 接线，2026-12-16 补；判据与决策见 docs/46-channel-auth.md）：
 //
 //   `ChannelOptions::auth` 把 SipHash-2-4 标签接到数据面。开启（mac32/mac64）后
 //   环槽位里是**一帧认证帧**：
@@ -23,7 +23,7 @@
 //
 //   写端 `Publish` 先 `e2e::Seal` 再 `Authenticator::Seal`，读端先 `Verify` 再
 //   交付载荷。**认证失败一律丢弃并计数**（`Subscriber::auth_rejections()`），
-//   **绝不回退 kNone**——fail-closed 是这一层的全部意义（docs/52 F04）。
+//   **绝不回退 kNone**——fail-closed 是这一层的全部意义（docs/29 F04）。
 //
 //   三条必须知道的约束：
 //     1. `auth == kNone`（默认）时，段布局、`Publish`/`Read` 路径与加认证之前
@@ -31,7 +31,7 @@
 //     2. 认证模式**参与段布局**（槽位 = payload_bytes + 12 + tag），所以两端模式
 //        不同时 `Subscriber::Open` 在段头校验处就失败，并诊断出对端推断模式
 //        （`InferPeerAuth`）——不是让每一帧静默验证失败。单向开启的检测见
-//        docs/72 §4。
+//        docs/46 §4。
 //     3. 带 header 的认证通道允许 `LoanSlot`：Commit 时对「头 + 实际载荷」封标签。
 //        无 header 的认证通道仍拒绝 Loan，因为槽里没有本帧长度。
 //
@@ -84,15 +84,15 @@ enum class RecoveryPolicy {
     kReclaimDeadWriter,  // 段头记录的写者进程已死则接管旧段（默认）
 };
 
-/// 槽位完整性校验（CRC-32C，见 docs/71-ring-integrity.md）。
+/// 槽位完整性校验（CRC-32C，见 docs/45-ring-integrity.md）。
 ///
-/// 解决的是 docs/52 的 F02：不接 e2e::Checker 的消费者会把位翻转后的载荷静默
+/// 解决的是 docs/29 的 F02：不接 e2e::Checker 的消费者会把位翻转后的载荷静默
 /// 交付。打开后，环层在发布时记一次 CRC、在读取/借用时校验一次，坏帧返回
 /// dp::ReadStatus::kCorrupt，不再交给调用方（且 kCorrupt 时调用方缓冲区不被写）。
 ///
 /// 默认 kOff：关闭时布局与热路径与旧实现逐字节一致（不多一条指令）；打开时每槽
 /// 多 4 B（段长增加 AlignUp(depth × 4, 64)），每帧多两次 CRC（发布一次、读取一次）。
-/// 代价实测见 docs/71 §4——64 B@10 kHz 可忽略（0.01% 单核），64 KB@10 kHz 是 4.6%
+/// 代价实测见 docs/45 §4——64 B@10 kHz 可忽略（0.01% 单核），64 KB@10 kHz 是 4.6%
 /// 单核。文档里有"什么时候该开"的具体判据。
 ///
 /// 通道两端必须一致：不一致时 Subscriber::Open / 接管式 Publisher::Create 直接
@@ -122,7 +122,7 @@ struct ChannelOptions {
     /// `Authenticator::Create` 只是把它读成 k0/k1 存进自己（之后不再引用指针）。
     ///
     /// 为什么是"注入指针"而不是"从环境变量/文件读"：密钥来源是装配策略
-    /// （docs/62 §4 明确禁止把密钥写进部署图），本层只声明数据类型。生产路径用
+    /// （docs/38 §4 明确禁止把密钥写进部署图），本层只声明数据类型。生产路径用
     /// `context.h` 的 `AuthKeyring`（Context::Build 注入）；测试/单进程应用直接
     /// 指着一段 16 字节常量即可。
     ///
@@ -337,7 +337,7 @@ inline std::string AuthConfigText(const ChannelOptions& opts) {
             "装配期拒绝，而不是悄悄丢掉密钥）";
     } else {
         text += "（" + std::to_string(e2e::kAuthKeySize) +
-                " B 密钥是必需的；密钥由装配层注入，不进部署图，见 docs/72 §2）";
+                " B 密钥是必需的；密钥由装配层注入，不进部署图，见 docs/46 §2）";
         if (opts.payload_bytes > e2e::kMaxPayloadSize) {
             text += "；payload_bytes=" + std::to_string(opts.payload_bytes) +
                     " 超过认证帧的 16 位长度上限 " + std::to_string(e2e::kMaxPayloadSize);
@@ -376,7 +376,7 @@ inline std::string LayoutMismatchText(const ChannelOptions& opts, size_t local_s
         text +=
             "。认证模式参与段布局，两端必须同刻切到同一模式：单向开启时本端在 "
             "Open/Create 阶段就失败，而不是让每一帧在 Verify 处静默丢弃"
-            "（docs/72 §4）";
+            "（docs/46 §4）";
     }
     return text;
 }
@@ -408,7 +408,7 @@ inline std::string ProbePeerLayout(const ChannelOptions& opts, size_t local_slot
 inline std::string IntegrityMismatchText(const ChannelOptions& opts, bool peer_integrity) {
     return "；段头 integrity=" + std::string(peer_integrity ? "on" : "off") +
            "，本端 integrity=" + (opts.integrity == Integrity::kOn ? "on" : "off") +
-           "（槽位 CRC 开关决定段尾有没有 CRC 数组，两端必须一致，见 docs/71 §3.7）";
+           "（槽位 CRC 开关决定段尾有没有 CRC 数组，两端必须一致，见 docs/45 §3.7）";
 }
 
 /// Publisher 与它的 Loan 共享的存活/占用记录。
@@ -668,7 +668,7 @@ public:
                                  "\" 的同名段已存在但尺寸比本端期望的小（本端槽位 " +
                                  std::to_string(slot_bytes) +
                                  " B）：两端 auth/布局不一致，"
-                                 "且探测不到段头（见 docs/72 §4）";
+                                 "且探测不到段头（见 docs/46 §4）";
                     }
                 }
                 return std::nullopt;
@@ -891,7 +891,7 @@ public:
     /// 句柄无效。需要区分原因时用 `LoanSlotEx`。
     ///
     /// 同一 Publisher 同时只允许一笔未完成的 loan——序号只能从 latest_seq 推导，
-    /// 两笔并存的 loan 会算出同一个槽位（docs/26-loan.md §4）。
+    /// 两笔并存的 loan 会算出同一个槽位（docs/16-loan.md §4）。
     std::optional<Loan> LoanSlot(size_t size) {
         // 用局部 Loan 再包进 optional：直接 optional.emplace() + &*out 会让
         // GCC 13 -O2 的 -Wmaybe-uninitialized 在 optional 的内部指针运算上误报
@@ -908,7 +908,7 @@ public:
     /// **认证通道上恒返回 `kInvalidArgument`**：标签必须覆盖最终字节，而
     /// `Publisher::Loan` 在 Commit 时没有"写了多少载荷"的信息（它发布整个槽位），
     /// 所以无法在不回读载荷的前提下签出一帧。要么走 `Publish`（多一次 memcpy），
-    /// 要么给 Loan 增加显式长度——那是另一个 API 变更，见 docs/72 §6。
+    /// 要么给 Loan 增加显式长度——那是另一个 API 变更，见 docs/46 §6。
     dp::LoanStatus LoanSlotEx(size_t size, Loan* out) {
         if (out == nullptr)
             return dp::LoanStatus::kInvalidArgument;
@@ -1092,7 +1092,7 @@ private:
     /// 为什么保留 CRC（而不是"反正有 MAC"）：这一帧仍然是**合法的 e2e 帧**，
     /// 抓包/录制/离线工具与未来"先 CRC 预筛再 MAC"都能用；代价只有一次 CRC
     /// （1 KB 约 98 ns，是 SipHash 370 ns 的 ~1/4），而读端**不算 CRC**
-    /// （MAC 已覆盖，见 docs/72 §5 的决策）。
+    /// （MAC 已覆盖，见 docs/46 §5 的决策）。
     dp::PublishStatus PublishEncrypted(const void* data, size_t len, dp::Overwrite policy) {
         if (encrypt_buffer_.size() != slot_bytes_ || slot_bytes_ < aead::kTagSize ||
             len > opts_.payload_bytes) {
@@ -1411,7 +1411,7 @@ public:
     /// `error`（可选）拿到能直接定位的失败原因：认证通道上最常见的是"对端 auth
     /// 与本端不同"——本函数会从段头记录的槽位大小反推对端模式（`InferPeerAuth`），
     /// 于是"一端开、一端没开"在**第一帧之前**就被点名，而不是表现成"能跑但一帧
-    /// 都收不到"（docs/72 §4）。
+    /// 都收不到"（docs/46 §4）。
     static std::optional<Subscriber> OpenSeat(const ChannelOptions& opts, bool debug,
                                               std::string* error) {
         if (error != nullptr) {
@@ -1467,7 +1467,7 @@ public:
                     *error = "通道 \"" + opts.name + "\" 的段不存在或尺寸不足（本端 auth=" +
                              std::string(e2e::AuthModeName(opts.auth)) + " 期望槽位 " +
                              std::to_string(slot_bytes) +
-                             " B）：发布者进程还没 Build？或两端 auth 不同（docs/72 §4）";
+                             " B）：发布者进程还没 Build？或两端 auth 不同（docs/46 §4）";
                 }
             }
             return std::nullopt;
@@ -2173,7 +2173,7 @@ private:
     ///
     /// 为什么必须经过内部缓冲：tag 在载荷之后，而 `out` 是调用方的载荷缓冲；
     /// 直读进去会覆盖掉 tag，也拿不到"帧 + tag"的连续视图。代价是每帧多一次
-    /// `slot_bytes` 的 memcpy（见 docs/72 §6）。
+    /// `slot_bytes` 的 memcpy（见 docs/46 §6）。
     dp::ReadStatus ReadAuthenticated(void* out, size_t out_len, uint64_t* out_seq,
                                      size_t* out_bytes, bool latest) {
         if (out_bytes != nullptr) {
@@ -2221,7 +2221,7 @@ private:
             raw != nullptr && VerifyFrame(static_cast<const uint8_t*>(raw), raw_len, &payload_len);
         if (!ok) {
             // 验签失败也必须归还槽位：游标不动的话写者在 kQueue 通道上会一直等
-            // 这个读者（docs/26-loan.md §3），于是"伪造帧"变成一次拒绝服务。
+            // 这个读者（docs/16-loan.md §3），于是"伪造帧"变成一次拒绝服务。
             ring_->ReleaseBorrow(reader_);
             NoteBad();
             if (ring_->poisoned())
@@ -2516,7 +2516,7 @@ private:
 
 /// 认证计数的诊断文案：把"收不到帧"翻译成"最可能是什么"。
 ///
-/// 现场最容易犯的错是把"认证全丢"当成超时/网络问题去查（docs/72 §4）。这里给出
+/// 现场最容易犯的错是把"认证全丢"当成超时/网络问题去查（docs/46 §4）。这里给出
 /// 三条按"能排除什么"排序的判据：
 ///   1. `accepted == 0 && rejected_bad_tag > 0`：布局是对上的（否则 Open 阶段就
 ///      失败了），但一帧都验不过 → 最可能是**两端密钥不一致**（换钥没同刻完成 /
@@ -2524,7 +2524,7 @@ private:
 ///   2. `accepted == 0 && rejected_bad_length > 0`：对端按**另一套布局**在写
 ///      （模式/载荷大小不一致），或长度字段被改过；
 ///   3. `accepted > 0 && rejected() > 0`：正常流量与坏帧并存 → 按安全事件处理
-///      （计数 + DTC + Supervisor），不要只当线路噪声（docs/62 §7.3 第 2 条）。
+///      （计数 + DTC + Supervisor），不要只当线路噪声（docs/38 §7.3 第 2 条）。
 inline std::string AuthDiagnosis(const Subscriber::AuthStats& stats, e2e::AuthMode mode) {
     std::string text = "auth=";
     text += e2e::AuthModeName(mode);
@@ -2543,7 +2543,7 @@ inline std::string AuthDiagnosis(const Subscriber::AuthStats& stats, e2e::AuthMo
                "：**全部帧验签失败**。段布局已经对上（否则 Open 阶段就会失败），所以"
                "最可能是两端密钥不一致（换钥没同刻完成 / 供应流程给错钥），其次是有人"
                "在同一段里注入伪造帧或发的是无标签帧。先核对 AuthKeyring 的注入来源"
-               "（docs/72 §2），再查这条通道的写入者";
+               "（docs/46 §2），再查这条通道的写入者";
     }
     if (stats.accepted == 0) {
         return text +

@@ -21,7 +21,7 @@
 //
 // 2) 载荷访问。seqlock 的载荷**就是**被并发读写的普通内存，按 C++ 抽象机的
 //    定义这是一处 data race——只是算法保证读者要么看到完整帧、要么检测到撕裂
-//    （见 docs/30-sanitizers.md §5 的论证）。TSan 没有 seqlock 模型，看到的就是
+//    （见 docs/47-sanitizers.md §5 的论证）。TSan 没有 seqlock 模型，看到的就是
 //    "Publish 的 memcpy vs ReadLatest 的 memcpy" 这唯一一条报告；它不会、也不
 //    可能自己推出"这两次访问被 marks 的奇偶校验保护"。结果是一条无法回避的
 //    报告把整个 TSan 跑批卡在第一个测试上，掩盖掉真正要找的竞争。
@@ -33,7 +33,7 @@
 //    的设计对象，而 marks / latest_seq / 游标 / 注册表 state 等所有**同步**
 //    状态仍然是被完整插桩的。
 //
-// 代价与边界（写进 docs/30-sanitizers.md §6）：
+// 代价与边界（写进 docs/47-sanitizers.md §6）：
 //   * 字节/字级循环比 memcpy 慢，但只在 TSan 构建启用；
 //   * TSan 从此看不见载荷区内部的竞争。若有人违反"单写者"不变量（两个线程同时
 //     写同一个槽位），TSan 不会报——那条不变量只能靠类型、断言与
@@ -80,7 +80,7 @@ inline void SeqlockReadBarrier() noexcept {
 /// 是**合法用法**（channel_auth_test 的 `NoneIsByteIdentical` 就是这么用的：none 通道
 /// 没有长度概念，交付的永远是整个槽位），所以这条 UB 必须在这一层挡住，而不是要求
 /// 调用方永远别传空载荷。UBSan 的 `-fsanitize=nonnull-attribute` 会在这里直接 abort
-/// （见 docs/73-sanitizers-round2.md §6.1）。
+/// （见 docs/47-sanitizers.md §6.1）。
 inline void SeqlockCopy(void* dst, const void* src, size_t n) noexcept {
     if (n == 0) {
         return;

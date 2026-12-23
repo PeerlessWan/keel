@@ -241,7 +241,7 @@ deployment:
 
 - 每个组件的输入都有且只有一个发布者（**多发布者未实现**：`many: true` 与"一条通道两个
   output"都在加载期拒绝，`E_MANY_UNSUPPORTED` / `E_MULTI_PUBLISHER`；多源请拆成多条通道
-  + 显式汇聚组件，见 [14 §4.6](14-rebuild-from-scratch.md)、[68 §6](68-merger.md)）
+  + 显式汇聚组件，见 [12 §4.6](12-datapath-spec.md)、[44 §6](44-merger.md)）
 - QoS 契约两端兼容
 - 每核上 SCHED_FIFO 线程的**总利用率**不超过阈值（默认 90%）
 - 声明的内存池足以覆盖该进程要建的段（`PoolSegmentBytes`：头页、读者页、槽位标记和载荷；通道段的读者数是应用订阅者再加 2 个调试读者）
@@ -294,12 +294,12 @@ deployment:
 | 域 | 分配器 | 生命周期 | 序列化 | v1 实现 |
 |---|---|---|---|---|
 | 进程内 | `std::pmr` arena（单调 / 池） | `shared_ptr` 引用计数 | 无 | 自研 |
-| 进程间 | 固定槽位环 | 读者游标 + 水位回收（**无引用计数**） | 无（布局直读） | **自研**（[15](15-datapath-spec.md)） |
+| 进程间 | 固定槽位环 | 读者游标 + 水位回收（**无引用计数**） | 无（布局直读） | **自研**（[12](12-datapath-spec.md)） |
 | 跨机 | 每线程发送缓冲池 | 发送完成即回收 | 有（CDR） | **QUIC**（ngtcp2）/ DDS 网关 |
 
-> **决策已修订（2026-12）**：原计划"进程间零拷贝全部复用 iceoryx2"。但复用一个基于共享引用计数的实现，**在"多订阅者扩展"这条轴上永远无法超过它**（见 [13 §1、§2](13-crush-plan.md)）。
+> **决策已修订（2026-12）**：原计划"进程间零拷贝全部复用 iceoryx2"。但复用一个基于共享引用计数的实现，**在"多订阅者扩展"这条轴上永远无法超过它**（见 [08 §1、§2](08-performance.md)）。
 >
-> **再次修订**：经成本核算（[14](14-rebuild-from-scratch.md)），决定**数据面 100% 自研、iceoryx2 完全移除**，不做双后端——两套生命周期模型的维护成本高于其收益。
+> **再次修订**：经成本核算（[12](12-datapath-spec.md)），决定**数据面 100% 自研、iceoryx2 完全移除**，不做双后端——两套生命周期模型的维护成本高于其收益。
 >
 > 现行边界：**数据面自研**——单写广播环 + 读者游标 + 水位回收 + 零 RMW；语义收窄为 SPMC / 有界载荷 / 单机 / 两级历史。**类型系统、IDL、序列化仍复用**（CDR / rosidl），不在自研范围。`ITransport` 依然是硬边界。
 
@@ -465,9 +465,9 @@ flowchart LR
 
 > **后续复核（2026-12-17）**：`degradations` 那一半**已接**——行式文本（12-16）与 YAML 的
 > `degradations:`（12-17）都落到 `config::DegradationSpec`，复用同一个 `supcfg::Validate` /
-> `Build`，见 [29 §8.8](29-supervisor.md) 与 [40 §5.6](40-yaml.md)。`ctx.ShouldAbort()` 仍只
+> `Build`，见 [19 §8.8](19-supervisor.md) 与 [23 §5.6](23-yaml.md)。`ctx.ShouldAbort()` 仍只
 > **部分**接上：`Context` 侧有 `BindStopFlag` / `ShouldAbort`，但 `executor.h` 没有停止标志，
-> `Executor` 仍只能靠 `Step()` 返回 `false` 停（[27 §8](27-context.md)）。
+> `Executor` 仍只能靠 `Step()` 返回 `false` 停（[17 §8](17-context.md)）。
 
 ### 11.3 故障注入
 
@@ -527,7 +527,7 @@ flowchart LR
 | Agnocast | 不跟进 | 已由自研环形替代，不再作为后端 | — |
 | Zenoh | 跨域/云边 | 进程外网关，不做默认路径 | M4 |
 | Apollo CyberRT | 仅数据迁移 | **不做实时桥接**（无公开线协议，反向工程不可维护）；只支持 `.record` 离线读取 + `.proto` 格式转换 | M4 |
-| AUTOSAR AP | 车规互操作 | **只做 SOME/IP，不做 `ara::com`**。SOME/IP 有公开线协议，自研后可作为 `ITransport` 进核心；`ara::com` 是 API 且 CAPI 1.0 已开源，无自研价值。判定依据见 [16 §8](16-dependencies.md) | M4 |
+| AUTOSAR AP | 车规互操作 | **只做 SOME/IP，不做 `ara::com`**。SOME/IP 有公开线协议，自研后可作为 `ITransport` 进核心；`ara::com` 是 API 且 CAPI 1.0 已开源，无自研价值。判定依据见 [13 §8](13-dependencies.md) | M4 |
 | 仿真器 | Sim-to-Real | `SimClock` + 传感器注入 + 执行器回灌 | M2 |
 | MCAP / Foxglove | 数据与可视化 | 直接作为录制格式与可视化协议（MCAP 已是 rosbag2 默认） | M1 |
 | 云 | 车队数据 | Zenoh 插件 / MQTT 网关 | M4 |

@@ -2,7 +2,7 @@
 //
 // 这条测试针对的是「不饿死 + 有截止时间」的正确工具：SCHED_DEADLINE。与 fifo/rr
 // 不同，DL 的 runtime/deadline/period **没有** pthread/attr 表达方式（见
-// docs/66-sched-attrs.md §11 与 include/keel/pal/rt.h 文件头），所以本文件把
+// docs/42-sched-attrs.md §11 与 include/keel/pal/rt.h 文件头），所以本文件把
 // 「为什么只能运行期落地」也当成判决条件来钉：
 //
 //   [1] API 形状（不需要特权，永远可跑）：

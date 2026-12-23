@@ -213,7 +213,7 @@ RESULT: OK (lossless across two processes, contiguous, payload verified)
    应该把它升级成"布局指纹"（载荷结构体大小 + 字段偏移哈希 + 控制块版本）并做双向校验。
 5. **没有生命周期归属**。谁负责 `Unlink`、段要不要活过创建者，现在靠约定。POSIX 的命名对象
    有内核持久性：段名必须靠 `shm_unlink` 删除，进程被 `SIGKILL` 就永久留在 `/dev/shm`
-   （本示例杀子进程时会把 ch2 留在那里，见上文；根因见 [22 §3](../docs/22-posix-portability.md)）。
+   （本示例杀子进程时会把 ch2 留在那里，见上文；根因见 [54 §3](../docs/54-release-v0.1.0.md)）。
 6. **没有时间基准**。两个进程的 `steady_clock` 基准不同（`keel::Clock` 还是进程内相对时间），
    所以控制块里只敢放"计数器"不敢放"时间戳"。要做延迟统计（每帧的端到端时延）需要一个
    全系统一致的时钟——Linux 上就是 `CLOCK_MONOTONIC`（同机全系统一致，`clock_gettime` 走 vDSO）。

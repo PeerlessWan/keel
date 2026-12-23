@@ -368,7 +368,7 @@ fi
 # 服务通路：tracker 每拍调一次 roi_hint（服务端在 detector 的 Context 里）。
 # 调用方必须是**下游**（tracker 消费 detector 的 tracks）：`ctx.Call()` 同步阻塞，
 # 服务端要先跑完本拍，所以上游调下游会与通道边构成同拍环（deploy::Validate 的
-# E_CYCLE 会拒绝，见 docs/56-service-spec.md §4）。
+# E_CYCLE 会拒绝，见 docs/33-service-spec.md §4）。
 # handled 与 svc_ok 都必须非 0——否则"1 个服务"只是声明，没有真的通。
 handled=$(extract_int "$TMP/run2s.log" 'handled=[0-9]+')
 svc_ok=$(field_value "$TMP/run2s.log" '^  tracker +steps=' 6)
@@ -683,7 +683,7 @@ expect_no_grep "被拒绝的旧插件：注册函数一次都没执行" "$TMP/pl
 expect_no_shm_residue "插件被拒绝时一个段都不碰"
 
 # ---- 3b. 同一个插件加载两次：必须 4 + 点名，而不是"成功但什么都没发生"。
-# 这是 docs/73 §5.3 那条静默失败的 CLI 形态：`--plugin x --plugin x` 在旧实现里
+# 这是 docs/47 §5.3 那条静默失败的 CLI 形态：`--plugin x --plugin x` 在旧实现里
 # 返回 0，而注册表一个插件组件都没多（同名注册全部被拒，`keel_runtime_register`
 # 的 void 返回值把这个信息吃掉了）。现在的判据是注册表 size 有没有变。
 st=0

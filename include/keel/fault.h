@@ -1,7 +1,7 @@
 // Keel 故障注入框架（header-only）。
 //
 // 目标：把"故障场景"变成可重复、可配置、可度量的实验，而不是靠手改代码。
-// 故障模型与验收矩阵见 docs/10-verification.md §3 与 docs/19-test-matrix.md §4。
+// 故障模型与验收矩阵见 docs/10-verification.md §3 与 docs/14-test-matrix.md §4。
 //
 // 三条硬要求在这里的落地方式：
 //
@@ -60,7 +60,7 @@
 namespace keel {
 namespace fault {
 
-/// 故障类型。每一类都对应 docs/19-test-matrix.md §4 的注入项。
+/// 故障类型。每一类都对应 docs/14-test-matrix.md §4 的注入项。
 enum class FaultKind {
     kDropFrame,       // 丢弃：命中则 BeforePublish 返回 false，本帧不发布
     kDuplicateFrame,  // 重复：命中则标记，调用方应按 duplicated 计数再发一次

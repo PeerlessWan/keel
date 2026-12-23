@@ -1,6 +1,6 @@
 // profile_test.cc —— 部署 profile（同一份图、多套部署）的回归测试。
 //
-// 覆盖（对应 docs/60-profiles.md 的 §2–§7）：
+// 覆盖（对应 docs/36-profiles.md 的 §2–§7）：
 //   1. 一份图 + 2 个 profile：各自 Validate 通过，且生成的图确实不同（周期/executor）；
 //      基础图本身不被修改（每次 Create 都是独立的副本）；
 //   2. profile 不存在：错误列出所有可用名字与行号；没有 profiles 块：专门的错误码；
@@ -338,7 +338,7 @@ void TestWhitelist() {
         const std::string error = CreateError(text, "dev", "E_PROFILE_FIELD_NOT_ALLOWED", __LINE__);
         CHECK(Contains(error, key));
         CHECK(Contains(error, "period_ms"));
-        CHECK(Contains(error, "docs/60-profiles.md"));
+        CHECK(Contains(error, "docs/36-profiles.md"));
     }
 
     // 行号必须精确指向写错的那一行。MinimalText 的第 15 行是第一条 override。
@@ -511,7 +511,7 @@ void TestAudit() {
     if (!dev.has_value()) {
         return;
     }
-    // 把审计文本原样打出来：docs/60-profiles.md §5 的样例取自这段输出，
+    // 把审计文本原样打出来：docs/36-profiles.md §5 的样例取自这段输出，
     // 任何人跑一次测试就能核对文档没有漂。
     std::printf("---- Audit() 原样输出 ----\n%s----\n", dev->Audit().c_str());
     const std::string audit = dev->Audit();
@@ -731,7 +731,7 @@ GraphSpec ExecutorFixture() {
     //   error: __builtin_memmove ... forming offset 4 is out of the bounds [0, 4]
     //          of object with type 'const int [1]' [-Werror=array-bounds=]
     // -Werror 把它变成编译错误，ASan+UBSan 构建直接编不过（TSan / 普通构建不受影响）。
-    // 运行期 ASan 对两种写法都零报告，语义相同；见 docs/73-sanitizers-round2.md §3。
+    // 运行期 ASan 对两种写法都零报告，语义相同；见 docs/47-sanitizers.md §3。
     prod.cores.assign(1, 3);
     prod.policy = "fifo";
     prod.priority = 80;
@@ -989,7 +989,7 @@ void TestApplyDetails() {
 
 // ---------------------------------------------------------------- 文档样例
 
-/// 打印 docs/60-profiles.md 引用的诊断原文（手动跑 `./profile_test --dump`）。
+/// 打印 docs/36-profiles.md 引用的诊断原文（手动跑 `./profile_test --dump`）。
 ///
 /// 不放进 ctest：正常路径只断言、不刷屏。文档里的错误样例必须能这样复核——
 /// 否则改一句文案，文档就开始骗人。

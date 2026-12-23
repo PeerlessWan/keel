@@ -1,6 +1,6 @@
 // 类型化端口层（Config 的可用形态）：组件在**声明处**说清自己要哪条通道、线格式是什么。
 //
-// 解决的问题（docs/27-context.md §4.4、§8；docs/02-api.md §14 U-05）：
+// 解决的问题（docs/17-context.md §4.4、§8；docs/02-api.md §14 U-05）：
 // `Context` 要求调用方另写一份 `std::vector<PortAccess>`，里面是
 // `{组件名, 通道名, 方向, TypeDesc*}`。三样东西都要与图里、代码里各写一遍：
 //
@@ -83,7 +83,7 @@
 // ---------------------------------------------------------------------------
 //
 // 设计稿写的是 `keel::ChannelLoan<T>`（类型化零拷贝写句柄），但 `keel::ChannelLoan`
-// 已经被 `context.h` 的**非模板**裸句柄占用（docs/26-loan.md、context_test 的
+// 已经被 `context.h` 的**非模板**裸句柄占用（docs/16-loan.md、context_test 的
 // `TestLoanThroughContext` 都按这个名字断言）。C++ 不允许同名类模板与非模板类共存，
 // 而改掉已有的公开名字会破坏既有代码。所以整层放进 `keel::ports`：
 // `ports::ChannelLoan<T>` 与 `keel::ChannelLoan` 各自成立，`InputPort`/`OutputPort`/
@@ -948,7 +948,7 @@ inline Status MapLoanStatus(dp::LoanStatus status) {
 // 它做两件编译期检查：`desc.size == sizeof(Type)`（把 A 的描述配给 B 是最常见的
 // 复制粘贴错误），以及 `Type` 可零拷贝直读。**它不能**校验字段表是否如实描述了
 // `Type`——`offsetof` 只在 `KEEL_FIELD` 那一侧，编译器看不到"字段表 == 结构体"这个
-// 命题。这条边界在 docs/27-context.md §4.4 里已经说清楚，本宏不假装跨过去。
+// 命题。这条边界在 docs/17-context.md §4.4 里已经说清楚，本宏不假装跨过去。
 //
 // 为什么不是 `static_assert(desc.size == sizeof(Type))` 直接写：没有区别，只是让
 // "描述与类型绑定"在代码里有一个可搜索的名字，review 时能看到"这个类型声明了线格式"。

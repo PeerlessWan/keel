@@ -26,7 +26,7 @@
 //
 // 用法：
 //   service_spec_test            —— 跑全部用例，退出码 0 表示通过
-//   service_spec_test --dump     —— 打印每个用例图的真实诊断文本（docs/56 引用的
+//   service_spec_test --dump     —— 打印每个用例图的真实诊断文本（docs/33 引用的
 //                                   就是这份输出；改文案时先看这里再改文档）
 //
 // 退出码 0 表示全部通过。
@@ -144,7 +144,7 @@ ServiceSpec Service(std::string name, std::string server, std::vector<std::strin
 //
 // 每个错误码一个夹具，全部从 BaseGraph() 只改一处得来——这样"多出来的那条诊断"
 // 一定是被改的那一处造成的，不是夹具本身的噪声。`--dump` 也复用这一批夹具，
-// 保证 docs/56 引用的输出与测试断言的是同一张图。
+// 保证 docs/33 引用的输出与测试断言的是同一张图。
 
 /// 三级管线（4 个组件、2 个进程）+ 2 条服务。本身只有一条警告
 /// （status 的 timeout_ns=0），是"合法图"的基线。
@@ -158,7 +158,7 @@ ServiceSpec Service(std::string name, std::string server, std::vector<std::strin
 /// 阻塞，服务端必须先跑完），所以"上游提供一个服务、下游调用它"才不会和通道边
 /// 构成环。原先 status 写成 actuator 提供、planner 调用（下游提供、上游调用）时，
 /// 它与 planner --cmd--> actuator 正好反向，是一张**真实的同拍环**——在服务边接进
-/// `E_CYCLE` 之前没人发现（见 docs/56-service-spec.md §4）。夹具因此改成"谁在下游
+/// `E_CYCLE` 之前没人发现（见 docs/33-service-spec.md §4）。夹具因此改成"谁在下游
 /// 谁调用"。
 ///
 /// tracker / planner / actuator 同属 soc：同步 RPC 必须同进程，跨进程由
@@ -711,7 +711,7 @@ struct DumpCase {
 };
 
 void Dump() {
-    // docs/56-service-spec.md 引用的就是这份输出：文案改了先看这里再改文档。
+    // docs/33-service-spec.md 引用的就是这份输出：文案改了先看这里再改文档。
     const DumpCase cases[] = {
         {"合法图：两条服务（只有 status 的 timeout_ns=0 警告）", BaseGraph},
         {"E_SERVICE_NO_SERVER：没声明 server", GraphNoServer},

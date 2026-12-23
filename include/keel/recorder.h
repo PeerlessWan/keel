@@ -1,6 +1,6 @@
 // Keel 录制与回放：把通道数据按原始时序落盘，之后按时间戳回放。
 //
-// 设计目标（对应 docs/19-test-matrix.md 的 T-X-REC）：
+// 设计目标（对应 docs/14-test-matrix.md 的 T-X-REC）：
 //   - 写路径尽量不阻塞生产者：默认每条记录不 fsync，一次 Append 只做
 //     "拼帧 + CRC + 写流"，不分配大缓冲、不做文件 seek。
 //   - 读路径能顺序读、能按时间戳定位、能按通道过滤。
@@ -47,14 +47,14 @@
 //   - 单次 SeekTime 是 O(文件大小) 的；GB 级录制需要额外的内存/旁路索引，
 //     这属于本实现的已知限制。
 //
-// 定时回放（Player 的 replay 模式，见 docs/67-replay.md）：
+// 定时回放（Player 的 replay 模式，见 docs/43-replay.md）：
 //   Player 有两种互斥的用法：
 //     1) 顺序读取：Open(path) + Next(Record*)。只解帧，不做时序调度；
 //        keel-cli analyze、fuzz_recorder 与 recorder_test 用的是这一条，
 //        行为与最初版本一致。
 //     2) 定时回放：Open(path, Config, error) + Next(Item&, now_ns)。把记录
 //        按录制时的相对时序重新交出来，支持倍速与 preserve_timing=false。
-//   决策（论证与实测见 docs/67-replay.md）：
+//   决策（论证与实测见 docs/43-replay.md）：
 //     - 时间戳重基：record_ts_ns = ts_ns - 录制里最小的 ts_ns；默认
 //       target_ns = 首次 Next 的 now_ns + record_ts_ns / speed。也就是说
 //       "从按下回放的那一刻起，按原时序重放"，而不是把录制时的绝对单调钟
@@ -434,7 +434,7 @@ private:
 ///     验 CRC。这是 analyze/fuzz 使用的低层路径。
 ///   - 定时回放（Open(path, Config, error)）：Open 顺序扫描整份文件、校验
 ///     全部记录，准备好 total_frames()；Next(Item&, now_ns) 按录制相对时序
-///     交出帧。细节与决策见文件头与 docs/67-replay.md。
+///     交出帧。细节与决策见文件头与 docs/43-replay.md。
 class Player {
 public:
     /// 定时回放的配置。

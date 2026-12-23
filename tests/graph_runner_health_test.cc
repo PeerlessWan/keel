@@ -1,10 +1,10 @@
 // graph_runner_health_test.cc —— GraphRunner 的挂起检测 / 健康统计回归。
 //
-// 背景：docs/52 F05b 实测出单线程执行器的实时性盲区——planner 在 Step() 里
+// 背景：docs/29 F05b 实测出单线程执行器的实时性盲区——planner 在 Step() 里
 // sleep 300~500 ms，挂起期间 ticks / deadline_misses 都不变，事后也无法知道
 // "到底停了多久、停在哪"。Scheduler 有 overruns，GraphRunner 没有。
 //
-// 判据（对应 docs/64-runner-health.md）：
+// 判据（对应 docs/40-runner-health.md）：
 //   1. 正常 1000 拍：ticks=1000、overruns=0、stalled_ticks=0、deadline_misses=0
 //   2. 组件挂起 300 ms：挂起**期间**外部按"距 last_tick_ns 的年龄 > 2×period"
 //      检出；返回后 overruns ≥ 1、max_step_ns/max_tick_ns ≥ 300 ms、stalled_ticks ≥ 1

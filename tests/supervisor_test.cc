@@ -1,6 +1,6 @@
 // Keel Supervisor（降级链）的测试。
 //
-// 规格见 docs/01-architecture.md §11.2、docs/03-runtime.md §4.7 与 docs/29-supervisor.md。
+// 规格见 docs/01-architecture.md §11.2、docs/03-runtime.md §4.7 与 docs/19-supervisor.md。
 // 这里钉死五条最容易出错的语义：
 //   1. 防抖：确认窗口内恢复不降级（含"恢复发生在两次 Tick 之间"）；
 //   2. 动作失败：不重试、直接升级、到顶后不再自动重试；

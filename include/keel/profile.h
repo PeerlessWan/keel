@@ -32,7 +32,7 @@
 //   jitter_bound_ms  纯估算。只进 LET 深度推导 depth_min = ceil(jitter/source)+1，
 //                    而 Validate 会按覆盖后的新值重新推导（见下）。
 //
-// 明确**拒绝**的字段（写进 overrides 直接报错，逐条论证见 docs/60-profiles.md §3）：
+// 明确**拒绝**的字段（写进 overrides 直接报错，逐条论证见 docs/36-profiles.md §3）：
 //
 //   payload_bytes / history / delivery / subscribers / many / type
 //      通道字段。改一条通道的载荷，等于要求**所有订阅者**的槽位大小、段字节数、
@@ -159,7 +159,7 @@ public:
 
     /// 审计文本：这个 profile 相对基础图改了什么、覆盖后的图什么状态。
     ///
-    /// 多行、稳定、可直接写日志。样例见 docs/60-profiles.md §5。
+    /// 多行、稳定、可直接写日志。样例见 docs/36-profiles.md §5。
     std::string Audit() const;
 
     /// 文档里声明的所有 profile 名（按源顺序）。只做**语法**解析：即使图里有
@@ -184,7 +184,7 @@ namespace profile_detail {
 //
 // 白名单本体。三项都是 ComponentSpec 里的 double 时间参数，因此一张
 // "字段名 -> 成员指针" 的表就够；新增一项必须同时改文件头的论证与
-// docs/60-profiles.md §3，否则测试（profile_test.cc 的 TestWhitelist）会红。
+// docs/36-profiles.md §3，否则测试（profile_test.cc 的 TestWhitelist）会红。
 
 struct FieldBinding {
     const char* name;
@@ -429,7 +429,7 @@ inline std::optional<Profile> Profile::Create(const char* yaml_text, const char*
         if (parsed.deployment.profiles.empty()) {
             detail::AppendError(sink, "E_PROFILE_NO_PROFILES",
                                 "文档里没有 profiles 块，选不中 profile \"" + wanted +
-                                    "\"；先加一个 profiles: 块（写法见 docs/60-profiles.md §2）");
+                                    "\"；先加一个 profiles: 块（写法见 docs/36-profiles.md §2）");
         } else {
             detail::AppendError(sink, "E_PROFILE_UNKNOWN",
                                 "profile \"" + wanted + "\" 不存在；可用的 profile：" +
@@ -483,7 +483,7 @@ inline std::optional<Profile> Profile::Create(const char* yaml_text, const char*
                                     wanted + "\" 想覆盖 \"" + raw.key + "\" 的字段 \"" + key.field +
                                     "\"，它不在白名单里；profile 只能改 " + detail::FieldList() +
                                     "（结构与契约字段必须由基础图决定，论证见 "
-                                    "docs/60-profiles.md §3）");
+                                    "docs/36-profiles.md §3）");
             continue;
         }
         deploy::ComponentSpec* component = detail::FindComponent(&graph, key.component);

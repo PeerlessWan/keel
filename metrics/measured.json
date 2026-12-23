@@ -358,7 +358,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan extras（inproc/1KB/same-thread 对照）",
         "reproduce": "./build/lvis_sweep --plan extras",
-        "source": "docs/31-latency-criteria.md §5.1/§9"
+        "source": "docs/20-latency-criteria.md §5.1/§9"
       },
       "notes": "p50 0.04 / p99 0.05 / p99.9 0.06 / max 17.76 µs；max 是单次宿主抢占。与 docs/11 §4.1 的 0.047 µs 同口径，可交叉印证。"
     },
@@ -398,7 +398,7 @@
           "field": "workload.payload_bytes",
           "required": "1024（catalog M-LAT-01 的 definition）",
           "actual": "1024",
-          "impact": "与 definition 一致；但与 W1 负载表写的 64 B 不一致（catalog 自身口径冲突，见 docs/39）",
+          "impact": "与 definition 一致；但与 W1 负载表写的 64 B 不一致（catalog 自身口径冲突，见 docs/22）",
           "severity": "context"
         },
         {
@@ -480,7 +480,7 @@
           "field": "isolation",
           "required": "独占一个物理核（pin + isolcpus/nohz_full）",
           "actual": "shared-vm；仅 taskset 到 cpu4/cpu5，未 isolcpus、未关 SMT",
-          "impact": "自旋的全部收益来自独占；读者核上多 1 个忙线程 p99 从 0.52 涨到 2240.61 µs（4300×，docs/31 §5.6a）",
+          "impact": "自旋的全部收益来自独占；读者核上多 1 个忙线程 p99 从 0.52 涨到 2240.61 µs（4300×，docs/20 §5.6a）",
           "severity": "blocking"
         },
         {
@@ -535,7 +535,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（run A, spin/diff/1ms）",
         "reproduce": "./build/lvis_sweep --plan final",
-        "source": "docs/31-latency-criteria.md §5.1/§5.6b"
+        "source": "docs/20-latency-criteria.md §5.1/§5.6b"
       },
       "notes": "run A（load 4.33）：p50 0.40 / p99 0.57 / p99.9 5.26 / max 14.3 µs，读者 CPU 100%。PASS 只在'读者确实独占了一个核'时成立。"
     },
@@ -581,7 +581,7 @@
           "field": "isolation",
           "required": "独占一个物理核（pin + isolcpus/nohz_full）",
           "actual": "shared-vm；仅 taskset 到 cpu4/cpu5，未 isolcpus、未关 SMT",
-          "impact": "自旋依赖独占；docs/31 §5.6a 的 2240 µs 就是这条前提被打破的代价",
+          "impact": "自旋依赖独占；docs/20 §5.6a 的 2240 µs 就是这条前提被打破的代价",
           "severity": "blocking"
         },
         {
@@ -636,7 +636,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（run B, spin/diff/1ms）",
         "reproduce": "./build/lvis_sweep --plan final",
-        "source": "docs/31-latency-criteria.md §5.1/§5.6b"
+        "source": "docs/20-latency-criteria.md §5.1/§5.6b"
       },
       "notes": "run B（load 4.20）：p50 0.46 / p99 0.52 / p99.9 0.85 / max 44.5 µs。这是 spin 档最常被引用的数。"
     },
@@ -836,7 +836,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc（--plan smoke/slack/grid/pair/noise/extras/final 的 sem/diff/1ms 汇总）",
         "reproduce": "./build/lvis_sweep --plan final",
-        "source": "docs/31-latency-criteria.md §5.7"
+        "source": "docs/20-latency-criteria.md §5.7"
       },
       "notes": "p99 中位数 26.41 µs ≤ 50（02-N 的 p99 目标），但 11 次里 1 次 59.45 > 50、p99.9 上界 2094 > 500，所以 02-N profile 整体 NOT MET。'同配置换一次运行 p99 差 39%'是这条记录存在的原因：单次 PASS/FAIL 是掷硬币（11 次里旧 15 µs 口径 5 过 6 不过）。"
     },
@@ -937,7 +937,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan grid（sem/diff/1ms）",
         "reproduce": "./build/lvis_sweep --plan grid",
-        "source": "docs/31-latency-criteria.md §5.2/§5.7"
+        "source": "docs/20-latency-criteria.md §5.2/§5.7"
       },
       "notes": "同一配置、同一台机器，p99 从 5.23 到 59.45 µs。这条单独保留，是为了让'11 次里 1 次超 50'在台账里可见，而不是被中位数吃掉。"
     },
@@ -1045,9 +1045,9 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（run A, hybrid/diff/1ms b=50）",
         "reproduce": "./build/lvis_sweep --plan final",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5"
       },
-      "notes": "诊断档：p99 过 50 µs 的延迟目标，但 CPU 5.4% 高于 02-N 的 2% 预算；docs/31 §5.5 的结论是 200 µs 预算的 phase 在延迟与 CPU 上全面压制 hybrid。"
+      "notes": "诊断档：p99 过 50 µs 的延迟目标，但 CPU 5.4% 高于 02-N 的 2% 预算；docs/20 §5.5 的结论是 200 µs 预算的 phase 在延迟与 CPU 上全面压制 hybrid。"
     },
     {
       "run_id": "M-LAT-02/x86-hybrid-b50-runB",
@@ -1153,9 +1153,9 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（run B, hybrid/diff/1ms b=50）",
         "reproduce": "./build/lvis_sweep --plan final",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5"
       },
-      "notes": "诊断档：p99 过 50 µs 的延迟目标，但 CPU 5.4% 高于 02-N 的 2% 预算；docs/31 §5.5 的结论是 200 µs 预算的 phase 在延迟与 CPU 上全面压制 hybrid。"
+      "notes": "诊断档：p99 过 50 µs 的延迟目标，但 CPU 5.4% 高于 02-N 的 2% 预算；docs/20 §5.5 的结论是 200 µs 预算的 phase 在延迟与 CPU 上全面压制 hybrid。"
     },
     {
       "run_id": "M-LAT-02/x86-phase-runA",
@@ -1233,7 +1233,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final / slack（run A）",
         "reproduce": "./build/lvis_sweep --plan final    # slack=1 ns 用 --plan slack --timerslack 1",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5/§5.8"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5/§5.8"
       },
       "notes": "p99 两次独立 run 都是 0.58 µs，但 p99.9 差 1300×（1567.9 vs 1.20）：后者是宿主把 vCPU 换下核的 1–2 s 窗口，steal 计数与 ovr 都抓不到。02-P 自 2026-12-15 起有 p99.9 判据（<= 10 µs）：run A 因此整档 NOT MET，run B 是 MET。两条都只是**单轮**——按 catalog 的 LAT02-R1（phase 的 p99 多轮极差 1133× > 10），单轮 p99 不能作为 phase 档的达标依据，只能当『该轮观测』。"
     },
@@ -1313,7 +1313,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final / slack（run B）",
         "reproduce": "./build/lvis_sweep --plan final    # slack=1 ns 用 --plan slack --timerslack 1",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5/§5.8"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5/§5.8"
       },
       "notes": "p99 两次独立 run 都是 0.58 µs，但 p99.9 差 1300×（1567.9 vs 1.20）：后者是宿主把 vCPU 换下核的 1–2 s 窗口，steal 计数与 ovr 都抓不到。02-P 不设 p99.9 判据，但对外引用必须同时给 p99.9 与 max。"
     },
@@ -1348,7 +1348,7 @@
         "arch": "x86_64",
         "cpu": "Intel Xeon w7-2495X KVM guest / 16 vCPU（clocksource=kvm-clock）；发布者 taskset cpu4、读者 taskset cpu5",
         "kernel": "7.0.0-42-generic（PREEMPT_DYNAMIC）",
-        "load": "未记录（docs/31 §5.1 该行未给 load1）",
+        "load": "未记录（docs/20 §5.1 该行未给 load1）",
         "isolation": "shared-vm：未隔离核、未关 SMT、未 mlockall；仅 taskset 到不同核",
         "rt_priority": "none：SCHED_FIFO 返回 EPERM（RLIMIT_RTPRIO=0，uid=1000）",
         "modality": "phase：睡到（预计到达 - budget/2），再自旋；slack=1 ns（PR_SET_TIMERSLACK）；budget=200 µs",
@@ -1358,7 +1358,7 @@
         {
           "field": "load",
           "required": "记录 load1",
-          "actual": "未记录（docs/31 §5.1 该行未给 load1）",
+          "actual": "未记录（docs/20 §5.1 该行未给 load1）",
           "impact": "无法确认这条 run 是否与 run A/B 同负载",
           "severity": "blocking"
         },
@@ -1408,7 +1408,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final / slack（slack=1 ns / b=200 µs）",
         "reproduce": "./build/lvis_sweep --plan final    # slack=1 ns 用 --plan slack --timerslack 1",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5/§5.8"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5/§5.8"
       },
       "notes": "slack=1 ns（PR_SET_TIMERSLACK）、budget=200 µs：p99 0.51 µs / p99.9 1.01 µs / CPU 9.6%，整档 MET。与默认 slack 的 run 不是同一配置，不能混着算一个中位数；且仍是单轮，按 LAT02-R1 不能单独作档位结论。"
     },
@@ -1443,7 +1443,7 @@
         "arch": "x86_64",
         "cpu": "Intel Xeon w7-2495X KVM guest / 16 vCPU（clocksource=kvm-clock）；发布者 taskset cpu4、读者 taskset cpu5",
         "kernel": "7.0.0-42-generic（PREEMPT_DYNAMIC）",
-        "load": "未记录（docs/31 §5.1 该行未给 load1）",
+        "load": "未记录（docs/20 §5.1 该行未给 load1）",
         "isolation": "shared-vm：未隔离核、未关 SMT、未 mlockall；仅 taskset 到不同核",
         "rt_priority": "none：SCHED_FIFO 返回 EPERM（RLIMIT_RTPRIO=0，uid=1000）",
         "modality": "phase：睡到（预计到达 - budget/2），再自旋；slack=1 ns（PR_SET_TIMERSLACK）；budget=50 µs",
@@ -1453,7 +1453,7 @@
         {
           "field": "load",
           "required": "记录 load1",
-          "actual": "未记录（docs/31 §5.1 该行未给 load1）",
+          "actual": "未记录（docs/20 §5.1 该行未给 load1）",
           "impact": "无法确认这条 run 是否与 run A/B 同负载",
           "severity": "blocking"
         },
@@ -1503,7 +1503,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final / slack（slack=1 ns / b=50 µs）",
         "reproduce": "./build/lvis_sweep --plan final    # slack=1 ns 用 --plan slack --timerslack 1",
-        "source": "docs/31-latency-criteria.md §5.1/§5.5/§5.8"
+        "source": "docs/20-latency-criteria.md §5.1/§5.5/§5.8"
       },
       "notes": "slack=1 ns（PR_SET_TIMERSLACK）、budget=50 µs：p99 1.2 µs / p99.9 51.5 µs / CPU 1.9%，整档 NOT MET（p99.9 不过 10 µs）——预算没盖住到达时刻时，尾巴就是唤醒延迟本身。与默认 slack 的 run 不是同一配置，不能混着算一个中位数。"
     },
@@ -1543,7 +1543,7 @@
       "evidence": {
         "producer": "none（这条从未在自身条件下测过）",
         "reproduce": "在 E2 上跑 tests/lvis_sweep.cc（或 lvis_test --cross 60）并固定 CPU/IRQ/C-state",
-        "source": "docs/31-latency-criteria.md §6.1/§10.1；docs/15-datapath-spec.md §1.3.1"
+        "source": "docs/20-latency-criteria.md §6.1/§10.1；docs/12-datapath-spec.md §1.3.1"
       },
       "notes": "共享机的 50 µs（02-N）不能替代 15 µs（02-N rt）。这条是 catalog provisional 仍然保留的全部理由。"
     },
@@ -1579,14 +1579,14 @@
           ]
         },
         "aggregate": "min-of-3-run-p99",
-        "p50_aggregate": "worst-of-3-runs (per-run p50 in [0.25, 0.35], docs/31-latency-criteria.md §7 #6)"
+        "p50_aggregate": "worst-of-3-runs (per-run p50 in [0.25, 0.35], docs/20-latency-criteria.md §7 #6)"
       },
       "conditions_scope": "actual",
       "conditions": {
         "arch": "x86_64",
         "cpu": "Intel Xeon w7-2495X KVM guest / 16 vCPU（clocksource=kvm-clock）；发布者 taskset cpu4、读者 taskset cpu5",
         "kernel": "7.0.0-42-generic（PREEMPT_DYNAMIC）",
-        "load": "未记录（docs/31 §8 未逐 run 附 load1）",
+        "load": "未记录（docs/20 §8 未逐 run 附 load1）",
         "isolation": "shared-vm：未隔离核、未关 SMT、未 mlockall；仅 taskset 到不同核",
         "rt_priority": "none：SCHED_FIFO 返回 EPERM（RLIMIT_RTPRIO=0，uid=1000）",
         "modality": "spin；wake = lat - producer_block（扣掉发布侧背压）",
@@ -1596,7 +1596,7 @@
         {
           "field": "samples",
           "required": ">= 600000",
-          "actual": "20000/run × 3 runs（docs/31 §8 只给区间）",
+          "actual": "20000/run × 3 runs（docs/20 §8 只给区间）",
           "impact": "p99 每 run 200 个点；3 次方向一致（0/3 达标），结论不依赖精确尾部",
           "severity": "blocking"
         },
@@ -1652,7 +1652,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc（wake = lat - producer_block，自旋模态）",
         "reproduce": "./build/lvis_sweep --plan final    # 从输出里取 spin 的 wake 分位数",
-        "source": "docs/31-latency-criteria.md §7 #6、§8；docs/19-test-matrix.md §6.3.5"
+        "source": "docs/20-latency-criteria.md §7 #6、§8；docs/14-test-matrix.md §6.3.5"
       },
       "notes": "3 次 run 的 p99 全部落在 0.36–0.41 µs（0/3 过旧的 0.3 µs）；按 2026-12-16 落地的分位数口径（p50 ≤ 0.35 / p99 ≤ 0.5）为 PASS。p50 取 3 次 run 的上界 0.35（最差一轮），p99 取最小 0.36——旧判据 FAIL 的正是 p99，所以 p99 仍按最好一轮判。eventfd 路径仍未测，引用本项时必须带上这句。"
     },
@@ -1928,7 +1928,7 @@
         "unit": "us",
         "p99_9": 60.8,
         "samples": null,
-        "samples_note": "docs/31/GATE.md 未单列这一次的样本数；同机同批次合并样本量约 10^6",
+        "samples_note": "docs/20/GATE.md 未单列这一次的样本数；同机同批次合并样本量约 10^6",
         "aggregate": "single-run"
       },
       "conditions_scope": "actual",
@@ -1990,7 +1990,7 @@
       "evidence": {
         "producer": "bench/runner.cc W3 jitter（同日更早一次运行）",
         "reproduce": "g++ -O2 -std=c++17 -Iinclude -pthread -o build/bench/runner bench/runner.cc && ./build/bench/runner --rounds 5 --workloads W3",
-        "source": "bench/GATE.md §5.1/§5.5；docs/31-latency-criteria.md §5.6"
+        "source": "bench/GATE.md §5.1/§5.5；docs/20-latency-criteria.md §5.6"
       },
       "notes": "这条与上一条构成 24× 的对照：Jetson 的 10 kHz 抖动 p99.9 由外部负载决定，不能用于跨运行比较。catalog 的 20 µs 目标在同一台机器上既能过也能不过。"
     },
@@ -2026,8 +2026,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-X-NET（未实现）",
-        "source": "docs/19-test-matrix.md §3；docs/08-performance.md §2.3"
+        "reproduce": "docs/14-test-matrix.md T-X-NET（未实现）",
+        "source": "docs/14-test-matrix.md §3；docs/08-performance.md §2.3"
       },
       "notes": "catalog 目标：250 us（p99，lower_is_better）；blocking。跨机 UDP 已跑通，但口径不是 QUIC L_vis，M-LAT-05 保持 UNMEASURED。"
     },
@@ -2063,8 +2063,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-*（W4 未实现）",
-        "source": "docs/31-latency-criteria.md §10.1；docs/08-performance.md §4.1"
+        "reproduce": "docs/14-test-matrix.md T-B-*（W4 未实现）",
+        "source": "docs/20-latency-criteria.md §10.1；docs/08-performance.md §4.1"
       },
       "notes": "catalog 目标：5.6 ms（p99，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2100,7 +2100,7 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md 网关用例（未实现）",
+        "reproduce": "docs/14-test-matrix.md 网关用例（未实现）",
         "source": "docs/01-architecture.md §12.3；docs/08-performance.md §2.3"
       },
       "notes": "catalog 目标：500 us（p99，lower_is_better）；advisory。缺什么见 missing。"
@@ -2137,8 +2137,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-*（W5 未实现）",
-        "source": "docs/08-performance.md §4.1；docs/31-latency-criteria.md §10.1"
+        "reproduce": "docs/14-test-matrix.md T-B-*（W5 未实现）",
+        "source": "docs/08-performance.md §4.1；docs/20-latency-criteria.md §10.1"
       },
       "notes": "catalog 目标：100 us（p99.9，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2169,13 +2169,13 @@
       "missing": [
         "W5 空载/满载成对测量（同一天、同机）",
         "4 个 stress-ng 进程占满非隔离核",
-        "现有 noise 实验（docs/31 §5.6a）只塞了 1 个忙线程，不是 100% 背景负载，不能替代"
+        "现有 noise 实验（docs/20 §5.6a）只塞了 1 个忙线程，不是 100% 背景负载，不能替代"
       ],
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-*（W5 未实现）",
-        "source": "docs/31-latency-criteria.md §5.6a"
+        "reproduce": "docs/14-test-matrix.md T-B-*（W5 未实现）",
+        "source": "docs/20-latency-criteria.md §5.6a"
       },
       "notes": "catalog 目标：2.0 ratio（p99.9，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2284,8 +2284,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-21（未实现）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md T-B-21（未实现）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：2000000 msg/s（value，higher_is_better）；advisory。缺什么见 missing。"
     },
@@ -2320,8 +2320,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-X-RING（未实现吞吐档）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md T-X-RING（未实现吞吐档）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：8 GB/s（value，higher_is_better）；advisory。缺什么见 missing。"
     },
@@ -2358,7 +2358,7 @@
       "evidence": {
         "producer": "none（尚未测量）",
         "reproduce": "tests/scaling_test.cc（行为压测已进 ctest；p99 曲线未采集）",
-        "source": "docs/15-datapath-spec.md §1.4"
+        "source": "docs/12-datapath-spec.md §1.4"
       },
       "notes": "catalog 目标：1.2 ratio；advisory。本轮未测到 16 订阅者，保持 UNMEASURED。x86 同进程自旋：1 读者 p99 0.93 µs，8 读者 p99 0.66 µs，不能外推 16。"
     },
@@ -2394,8 +2394,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-*（未实现）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md T-B-*（未实现）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：500 ms（p99，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2431,8 +2431,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md T-B-*（未实现）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md T-B-*（未实现）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：100 ms（p99，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2467,7 +2467,7 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md §5.3；docs/08-performance.md §5.3",
+        "reproduce": "docs/14-test-matrix.md §5.3；docs/08-performance.md §5.3",
         "source": "docs/08-performance.md §5.3"
       },
       "notes": "catalog 目标：200 cycles（p50，lower_is_better）；advisory。缺什么见 missing。"
@@ -2539,8 +2539,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md §3.3（未实现）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md §3.3（未实现）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：256 KB（value，lower_is_better）；advisory。缺什么见 missing。"
     },
@@ -2575,8 +2575,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/16-dependencies.md §embedded 剖面（未实现）",
-        "source": "docs/16-dependencies.md"
+        "reproduce": "docs/13-dependencies.md §embedded 剖面（未实现）",
+        "source": "docs/13-dependencies.md"
       },
       "notes": "catalog 目标：6 MB（value，lower_is_better）；advisory。缺什么见 missing。"
     },
@@ -2648,7 +2648,7 @@
       "evidence": {
         "producer": "none（尚未测量）",
         "reproduce": "tests/supervisor_test.cc（单测）/ tests/fault_test.cc（未覆盖恢复时延）",
-        "source": "docs/29-supervisor.md；docs/10-verification.md §故障注入"
+        "source": "docs/19-supervisor.md；docs/10-verification.md §故障注入"
       },
       "notes": "catalog 目标：500 ms（p99，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2755,8 +2755,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/19-test-matrix.md（未实现）",
-        "source": "docs/19-test-matrix.md §3.3"
+        "reproduce": "docs/14-test-matrix.md（未实现）",
+        "source": "docs/14-test-matrix.md §3.3"
       },
       "notes": "catalog 目标：2.0 ratio（value，lower_is_better）；blocking。缺什么见 missing。"
     },
@@ -2827,8 +2827,8 @@
       "verdict": "UNMEASURED",
       "evidence": {
         "producer": "none（尚未测量）",
-        "reproduce": "docs/13-crush-plan.md / docs/17-selfbuild-analysis.md（AOT 未实现）",
-        "source": "docs/13-crush-plan.md；docs/17-selfbuild-analysis.md §AOT"
+        "reproduce": "docs/08-performance.md / docs/50-scheme-choices.md（AOT 未实现）",
+        "source": "docs/08-performance.md；docs/50-scheme-choices.md §AOT"
       },
       "notes": "catalog 目标：5 percent（value，higher_is_better）；blocking。缺什么见 missing。"
     },
@@ -3018,7 +3018,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（sem/diff/1ms）× 5 轮，--json 原始值",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan final --json /tmp/sweep.json",
-        "source": "docs/31-latency-criteria.md §6.1/§5.7"
+        "source": "docs/20-latency-criteria.md §6.1/§5.7"
       },
       "notes": "p50 6.25 / p99 181.75 / p99.9 3103.77 µs，6.1% 的消息超过 100 µs；读者 CPU 0.29%。轮间 p99 157→1496 µs（9.5×）。x86 同分档（run A/B）是 20.60 / 28.62 µs → **ARM 6.3×，FAIL**；但 ARM 的 p50 6.25 µs 比 x86 的 11.57/21.80 更小——**差的全在尾部**。同一配置去掉绑核后 p99 掉到 5.09 µs（下一条），**说明这个 6.3× 有一大半是 pin 到远端核的代价，不是中间件成本**。"
     },
@@ -3127,7 +3127,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan quick（sem/none/1ms）× 5 轮，--json 原始值",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan quick --json /tmp/sweep.json",
-        "source": "docs/31-latency-criteria.md §5.5"
+        "source": "docs/20-latency-criteria.md §5.5"
       },
       "notes": "p50 3.78 / p99 5.09 / p99.9 2792.14 µs（0.3% 的消息超过 100 µs），读者 CPU 0.31%。**与上一条只差绑核方式，p99 差 36×**（181.75 → 5.09）。两条都必须留在台账里：如果只报绑核那条，ARM 看起来比 x86 差 6.3×；只报不绑核那条，看起来比 x86 好 4×。真实结论是：**这条指标在共享 ARM 机器上对绑核方式的敏感度超过架构差异**，判据必须先钉死绑核方式。按 catalog 的 notify-shared-vm.applicability：判决口径是绑核，这条不绑核只作对照；且 p99.9 2792.14 > 500，整档 NOT MET —— p99 这一项 PASS 只是子项，不构成 02-N 达标。"
     },
@@ -3242,7 +3242,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（spin/diff/1ms）× 5 轮，--json 原始值",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan final --json /tmp/sweep.json",
-        "source": "docs/31-latency-criteria.md §6.1/§5.6a"
+        "source": "docs/20-latency-criteria.md §6.1/§5.6a"
       },
       "notes": "p50 0.481 / p99 0.593 / p99.9 0.713 µs；读者 CPU 99.9%、ctxt/msg=0。quick 计划（3000 样本）pin=none 与 pin=diff 都给 0.56 µs，与 final 的 0.593 互差 <6% —— **这是本批 9 项里最稳的一条**。x86 同分档 0.52 µs → ARM 慢 13%，是 ARM 与 x86 最接近的跨进程数字。max 在 1.5–4304 µs 之间跳（中位 145），全是外部抢占。catalog 的 spin.applicability 要求读者独占一个核（pin + isolcpus）：这条只做了 pin（未隔离、未 RT、load1 1.4–1.6），整档 profile 成立（p99/p99.9/CPU 全过）但条件不成立，所以是 as-measured PASS，不能当 02-S 达标。"
     },
@@ -3358,7 +3358,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（phase/diff/1ms/b200）× 5 轮，--json 原始值",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan final --json /tmp/sweep.json",
-        "source": "docs/31-latency-criteria.md §5.5/§5.8"
+        "source": "docs/20-latency-criteria.md §5.5/§5.8"
       },
       "notes": "**这条是双峰的**：p50 0.50 µs（p99 在最好的那轮是 1.62 µs，已接近 x86 的 0.58），但 5 轮 p99 分别是 79.14 / 1836.69 / 8.66 / 38.38 / 1.62 µs，p99.9 中位 2706 µs。也就是说：**相位锁在 2 万条里能锁住大部分时间，但一旦中途被抢一次就整段崩掉**，p99 由『这一轮有没有被抢』决定，而不是相位算法。把 slack 调到 1 ns 后中位 p99 17.34 µs（轮间 1.55–741.04），仍是同样的双峰；预算降到 50 µs 时 p99 775.75 µs（更差）。**ARM 上 phase 达不到 3 µs 判据，除非独占核**。按 catalog 的 LAT02-R1：p99 极差 1836.687/1.62 = 1133× > 10，该模态在这台机器上判为『p99 不可定义』；这里的 measured.value = 38.377 是 5 轮中位数（aggregate=median-of-5-runs），不是任何单轮——所以 FAIL 不依赖『挑哪一轮』。"
     },
@@ -3467,7 +3467,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan final（hybrid/diff/1ms/b50）× 5 轮，--json 原始值",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan final --json /tmp/sweep.json",
-        "source": "docs/31-latency-criteria.md §5.5/§10.4"
+        "source": "docs/20-latency-criteria.md §5.5/§10.4"
       },
       "notes": "p50 6.54 / p99 197.97 / p99.9 3652 µs，读者 CPU 5.26%。x86 同配置 18.19 µs → ARM 10.9×。与 phase 的差别在于预算花的位置：hybrid 从『刚处理完上一条』开始自旋，1 ms 周期里大头在睡觉，醒来的那一下的过冲全额计入；phase 则把自旋窗口对准到达时刻，所以 p50 能到 0.5 µs。**ARM 上 hybrid 在所有格子里都被 phase 压制**，与 x86 的结论一致。"
     },
@@ -3568,7 +3568,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-spin --json out/q_loan-queue-spin.json",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "notes": "p50 0.35-0.37 us in all 5 rounds; r0's p99 14.53 us is one 1 ms CFS slice (max 1019 us), the other 4 rounds are 0.55-0.61. The 0.57 us p99 is the same as the 64 B spin p99 (0.52): 1 MB L_vis does not depend on payload size. Reclassified 2026-12-16 as catalog_variant=loan-spin (03-S, 3 us): the record measures the zero-copy L_vis path, not the E2 15 us target."
     },
@@ -3669,7 +3669,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-latest-spin",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-latest-spin --json out/q_loan-latest-spin.json",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "notes": "all 5 rounds p99 0.51-0.58, max 0.99: the cleanest run of the batch. kLatest overwrite semantics do not change L_vis: a frame is visible only after latest_seq advances. Reclassified 2026-12-16 as catalog_variant=loan-spin (03-S, 3 us)."
     },
@@ -3777,7 +3777,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case publish-queue-spin",
         "reproduce": "./build-lat03/lat_1mb --plan all --case publish-queue-spin --json out/q_publish-queue-spin.json",
-        "source": "docs/48-lat-1mb.md §5.2"
+        "source": "docs/27-lat-1mb.md §5.2"
       },
       "notes": "5 rounds p99 75.91-77.66, p50 48.49 (~21.6 GB/s). Recorded as FAIL against M-LAT-03's 15 us; it is also the empirical proof of the arithmetic in §2: a 1 MiB copy alone costs 48.5 us. Reclassified 2026-12-16 as catalog_variant=publish-copy (03-copy, 150 us, advisory): the 1 MiB memcpy happens inside Publish(), so every bound below the memcpy floor is physically impossible. 76.62 us against 150 us is PASS."
     },
@@ -3878,9 +3878,9 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-notify",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-notify --json out/q_loan-queue-notify.json",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
-      "notes": "p99 231.06-244.75 over 5 rounds (very stable), p50 79.59, CPU 0.24%. On this path 15 us has nothing to do with 1 MB: at 10 Hz the reader sleeps 100 ms, the vCPU is halted, and the wake goes through host scheduling (docs/31 §5.2). Reclassified 2026-12-16 as catalog_variant=loan-notify (03-N, 500 us): 235.74 us against 500 us is PASS. p99.9 420602.9 us is the ~421 ms host stall that appears once per round; it sits outside p99 and must be quoted together with the number."
+      "notes": "p99 231.06-244.75 over 5 rounds (very stable), p50 79.59, CPU 0.24%. On this path 15 us has nothing to do with 1 MB: at 10 Hz the reader sleeps 100 ms, the vCPU is halted, and the wake goes through host scheduling (docs/20 §5.2). Reclassified 2026-12-16 as catalog_variant=loan-notify (03-N, 500 us): 235.74 us against 500 us is PASS. p99.9 420602.9 us is the ~421 ms host stall that appears once per round; it sits outside p99 and must be quoted together with the number."
     },
     {
       "run_id": "M-LAT-03/x86-publish-queue-notify-10hz-5r-main",
@@ -3979,7 +3979,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan main (8 configs x 5 rounds x 500)",
         "reproduce": "./build-lat03/lat_1mb --plan main (8 configs x 5 rounds x 500) --json out/main.json",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "notes": "One row of the main batch: p50 101.71 / p99 315.16, one round at p99 898.15 and max 11.2 ms. Its value is not the exact number but the demonstration that notify tails at load1 ~10 are not quotable; the clean batch's 235.74 is the comparable number for the same path. Reclassified 2026-12-16 as catalog_variant=publish-copy (150 us, advisory): 315.16 us > 150 us stays FAIL. This row composes Publish's memcpy with the 10 Hz notify floor (231-245 us) at load1 9.6-12.7; the comparable clean-batch number for the notify path is 235.74 us."
     },
@@ -4087,7 +4087,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin --rate-hz 1000 --samples 1000",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-spin --rate-hz 1000 --samples 1000 --json out/k1_loan.json",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "notes": "p50 0.26 / p90 0.30 / p99 0.35 / p99.9 0.52 / max 7.72; all 5 rounds 0.34-0.39. The sharpest record of the batch: the 1 MB delivery path is indistinguishable from 64 B. Reclassified 2026-12-16 as catalog_variant=loan-spin (03-S, 3 us); the 1 kHz run is a diagnostic (frames stay hot in L2/L3) and does not replace the 10 Hz W2 numbers."
     },
@@ -4175,7 +4175,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-spin --json out/q_loan-queue-spin.json",
-        "source": "docs/48-lat-1mb.md §5.3"
+        "source": "docs/27-lat-1mb.md §5.3"
       },
       "notes": "p50 61.94 / p99 median 73.38 ~ 14.3 GB/s effective read bandwidth (incl. the 1 MiB copy-out). The 40 us target is below the measured floor of a single 1 MiB copy (40.4 us hot loop, 48.5 us on this machine at 10 Hz). Target raised 40 -> 100 us on 2026-12-16 (40 was below the physical floor of one 1 MiB copy); 73.38 us is PASS against 100."
     },
@@ -4263,7 +4263,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case publish-queue-spin",
         "reproduce": "./build-lat03/lat_1mb --plan all --case publish-queue-spin --json out/q_publish-queue-spin.json",
-        "source": "docs/48-lat-1mb.md §5.3"
+        "source": "docs/27-lat-1mb.md §5.3"
       },
       "notes": "p50 111.40 / p99 median 143.47: write-side memcpy (48.5) + read-side 1 MiB (~95). Target raised 40 -> 100 us on 2026-12-16; 143.47 us stays FAIL because this path moves 1 MiB twice (write-side memcpy 48.5 + read-side ~95). That is the price of keeping the copy in the delivery path, not a regression."
     },
@@ -4358,7 +4358,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin-touch",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-spin-touch --json out/q_loan-queue-spin-touch.json",
-        "source": "docs/48-lat-1mb.md §5.3"
+        "source": "docs/27-lat-1mb.md §5.3"
       },
       "notes": "p50 71.50 / p99 median 88.18, same order as copy-out (73.38): 1 MiB L_full is bound by read bandwidth, not by the copy. Target raised 40 -> 100 us on 2026-12-16; 88.18 us is PASS (read-bandwidth bound)."
     },
@@ -4459,7 +4459,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin-e2e --rounds 5",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-spin-e2e --rounds 5 --json out/new_loan-queue-spin-e2e.json",
-        "source": "docs/48-lat-1mb.md §5.4"
+        "source": "docs/27-lat-1mb.md §5.4"
       },
       "notes": "p50 59.56 / p90 64.58 / p99 median 69.08. Budget: L_vis 0.41 + 1 MiB CRC 41.5 + 16-frame wrap/borrow overhead. This is the first M-LAT-08 number under 115 us; it requires the hardware 4-way CRC that landed in e2e.h at 20:47. Split 2026-12-16 on 115 -> catalog_variant=loan-spin (08-S, 100 us): 69.08 us is PASS against 100."
     },
@@ -4560,7 +4560,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-notify-e2e --rounds 5",
         "reproduce": "./build-lat03/lat_1mb --plan all --case loan-queue-notify-e2e --rounds 5 --json out/new_loan-queue-notify-e2e.json",
-        "source": "docs/48-lat-1mb.md §5.4"
+        "source": "docs/27-lat-1mb.md §5.4"
       },
       "notes": "p50 283.06 / p90 416.89 / p99 median 475.94. Decomposed: 10 Hz wake 61.39 + cold 1 MiB verify 221.67: the same verify costs 59.56 us in the spin run, but after a 100 ms sleep the 1 MiB has left the reader's cache, so it must be pulled from the producer core (~4.7 GB/s). 115 us is impossible on a notify path regardless of the CRC implementation. Split 2026-12-16 on 115 -> catalog_variant=loan-notify (08-N, 600 us): 475.94 us is PASS against 600. p99.9 420899.9 us is the ~421 ms host stall that appears once per round, outside p99."
     },
@@ -4651,7 +4651,7 @@
       "evidence": {
         "producer": "bench/runner.cc W3 jitter（5 轮取中位）",
         "reproduce": "g++ -O2 -std=c++17 -Iinclude -pthread -o build/linux/runner bench/runner.cc && ./build/linux/runner --rounds 5 --workloads W3",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "五轮 jit99.9 为 544/835/1791/544/544 ns，中位 0.544 µs。旧记录 35.624 µs 仍保留；指标汇总仍按历史 FAIL 计，除非后续重算规则改变。"
     },
@@ -4728,7 +4728,7 @@
       "evidence": {
         "producer": "bench/runner.cc W3 jitter（5 轮取中位）",
         "reproduce": "g++ -O2 -std=c++17 -Iinclude -pthread -o build/linux/runner bench/runner.cc && ./build/linux/runner --rounds 5 --workloads W3",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "五轮 jit99.9 为 747/20672/2480/711/4590 ns，中位 2.480 µs。第 2 轮 20.672 µs 超过 20 µs，中位仍 PASS。"
     },
@@ -4812,7 +4812,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --rounds 5",
         "reproduce": "./build/linux/lat_1mb --plan all --case CASE --rounds 5",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "L_vis p99 中位 79.84 µs ≤ 150。第 1 轮 147.19。这是拷贝路径，数字受内存带宽支配。"
     },
@@ -4896,7 +4896,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --rounds 5",
         "reproduce": "./build/linux/lat_1mb --plan all --case CASE --rounds 5",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "L_vis p99 中位 0.78 µs ≤ 3。"
     },
@@ -4959,7 +4959,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case publish-queue-spin --rounds 5",
         "reproduce": "./build/linux/lat_1mb --plan all --case publish-queue-spin --rounds 5",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "L_full p99 中位 152.09 µs > 100。Publish 路径搬两次 1 MB，受内存带宽支配。"
     },
@@ -5022,7 +5022,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin --rounds 5",
         "reproduce": "./build/linux/lat_1mb --plan all --case loan-queue-spin --rounds 5",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "L_full p99 中位 74.60 µs ≤ 100。"
     },
@@ -5093,7 +5093,7 @@
       "evidence": {
         "producer": "tests/cmp_sweep.cc --full",
         "reproduce": "./build/linux/cmp_sweep --full",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "头 p99 95.693 µs，尾 p99 69.693 µs，比值 0.728 ≤ 2，尾部没有继续抬升。同批双流水线：A 读者每帧忙等 3 ms 时，B 的 p99 为 0.462 µs，对照单独跑 B 为 0.917 µs，比值 0.504。"
     },
@@ -5162,7 +5162,7 @@
       "evidence": {
         "producer": "tools/w4_e2e.cc",
         "reproduce": "./build/linux/w4_e2e 60",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "p99 2025 ns = 0.002 ms。catalog 目标含 5×1 ms 合成计算；本跑没有那段计算，也不能当成整档达标。"
     },
@@ -5218,7 +5218,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "direct p99 313 ns，gateway p99 248 ns，差值按 0 记录。gateway 更快是同进程噪声，不是网关负开销。"
     },
@@ -5297,7 +5297,7 @@
       "evidence": {
         "producer": "tests/jit_w5.cc --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
         "reproduce": "./build/linux/jit_w5 --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "ctrl1k busy4 p99.9 56.370 µs。同轮 skipped=2，max 2028 µs。完整 600 s × 5 轮超过本轮 30 min 以外的计划窗口，本轮只跑 30 s。"
     },
@@ -5367,7 +5367,7 @@
       "evidence": {
         "producer": "tests/jit_w5.cc",
         "reproduce": "./build/linux/jit_w5 --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "56.370 / 39.839 = 1.415。空载 max 258 µs，busy4 max 2028 µs。"
     },
@@ -5429,7 +5429,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "100/100 哈希相同。"
     },
@@ -5484,7 +5484,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "diffs=0，trials=30。"
     },
@@ -5559,7 +5559,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "observed 32328256 / 2.000 s。"
     },
@@ -5628,7 +5628,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "13669236736 B / 1.000 s。1 MB Publish 仍走拷贝。"
     },
@@ -5683,7 +5683,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "p99 1.668 ms。"
     },
@@ -5738,7 +5738,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "p99 3.412 ms。"
     },
@@ -5800,7 +5800,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "cycles_per_msg=117，ns_per_msg=47.1。"
     },
@@ -5854,7 +5854,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "rss_delta_kb_p50=36。"
     },
@@ -5916,7 +5916,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "p99 0.817 ms。"
     },
@@ -5972,7 +5972,7 @@
       "evidence": {
         "producer": "tests/fault_matrix_test.cc",
         "reproduce": "./build/linux/fault_matrix_test",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "20424 checks, 0 failures, 0 cases without any observable signal。F02 环层无 CRC、F04 知 DataID 可伪造、F08 融合停摆靠 unpaired 暴露，这些限制写在矩阵 silent 列，本值按“无观测信号的 case 数”记 0。"
     },
@@ -6035,7 +6035,7 @@
       "evidence": {
         "producer": "tests/aot_cmp.cc",
         "reproduce": "./build/linux/aot_cmp 200000",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "runtime 6218 cycles/帧，AOT 529 cycles/帧，降幅 91.492%。超过 5%，保留 AOT 路径。samples 取 runtime_cycles×frames。"
     },
@@ -6100,7 +6100,7 @@
       "evidence": {
         "producer": "tests/lvis_test.cc --cross 600；tools/iox_lvis",
         "reproduce": "KEEL_BUILD=/tmp/keel-test/build/linux bash scripts/h2h_round.sh /tmp/keel-h2h-x86",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "Keel p99 30.549 µs，iceoryx2 p99 30.479 µs，比值 30.549/30.479=1.0023。目标 0.85，as-measured FAIL。iceoryx2 官方 ping-pong 64 B 平均 375 ns 不是本口径。"
     },
@@ -6158,7 +6158,7 @@
       "evidence": {
         "producer": "tests/lvis_test.cc --cross 600；tools/iox_lvis",
         "reproduce": "KEEL_PIN_PUB=0 KEEL_PIN_SUB=1 KEEL_BUILD=/tmp/keel-test/build/linux bash scripts/h2h_round.sh /tmp/keel-h2h",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "Keel p99 30.321 µs，iceoryx2 p99 30.031 µs，比值 30.321/30.031=1.0097。目标 0.85，as-measured FAIL。绑同一对核仍不等于 isolcpus。hybrid 数字未用于本条。"
     },
@@ -6227,7 +6227,7 @@
       "evidence": {
         "producer": "tools/w4_e2e.cc",
         "reproduce": "./build/linux/w4_e2e 60",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "p99 2504 ns = 0.003 ms。catalog 目标含 5×1 ms 合成计算；本跑没有那段计算，也不能当成整档达标。"
     },
@@ -6283,7 +6283,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "direct p99 242 ns，gateway p99 267 ns，附加 0.025 µs。"
     },
@@ -6362,7 +6362,7 @@
       "evidence": {
         "producer": "tests/jit_w5.cc --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
         "reproduce": "./build/linux/jit_w5 --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "ctrl1k busy4 p99.9 23.963 µs。同轮 skipped=1，max 963 µs。jit_w5 因其它组件 skip/over_period 退出 1，本条只记 ctrl1k 分位。完整 600 s × 5 轮本轮未跑。"
     },
@@ -6432,7 +6432,7 @@
       "evidence": {
         "producer": "tests/jit_w5.cc",
         "reproduce": "./build/linux/jit_w5 --plan 0/0/iso,4/0/iso --seconds 30 --rounds 1",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "23.963 / 89.921 = 0.266。空载 max 588 µs，busy4 max 963 µs。"
     },
@@ -6494,7 +6494,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "100/100 哈希相同。"
     },
@@ -6549,7 +6549,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "diffs=0，trials=30。"
     },
@@ -6624,7 +6624,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "observed 31169238 / 2.000 s。"
     },
@@ -6693,7 +6693,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "bytes=12842958848，gb_per_s=12.842。"
     },
@@ -6748,7 +6748,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "p99 1.885 ms。"
     },
@@ -6803,7 +6803,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "p99 3.621 ms。"
     },
@@ -6865,7 +6865,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "cycles_per_msg=119，ns_per_msg=47.9。"
     },
@@ -6919,7 +6919,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "rss_delta_kb_p50=36。"
     },
@@ -6981,7 +6981,7 @@
       "evidence": {
         "producer": "tools/fill_metrics.cc",
         "reproduce": "./build/linux/fill_metrics",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "p99 0.913 ms。"
     },
@@ -7037,7 +7037,7 @@
       "evidence": {
         "producer": "tests/fault_matrix_test.cc",
         "reproduce": "./build/linux/fault_matrix_test",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "20419 checks, 0 failures, 1 skipped（F09 CPU 饱和环境分辨不出）。无观测信号的 case 数仍记 0。跳过不等于通过。"
     },
@@ -7100,7 +7100,7 @@
       "evidence": {
         "producer": "tests/aot_cmp.cc",
         "reproduce": "./build/linux/aot_cmp 200000",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "runtime 6023 cycles/帧，AOT 518 cycles/帧，降幅 91.400%。超过 5%，保留 AOT 路径。samples 取 runtime_cycles×frames。"
     },
@@ -7154,7 +7154,7 @@
       "evidence": {
         "producer": "cmake -DCMAKE_CXX_FLAGS_RELEASE=-Os + strip libkeel_c.a",
         "reproduce": "bash scripts/measure_p0p1.sh /tmp/keel-measure-p0p1",
-        "source": "docs/90-p0p1-perf.md"
+        "source": "docs/53-p0p1-perf.md"
       },
       "notes": "strip 后 libkeel_c.a 447964 B = 0.448 MB。同目录 libkeel_pal.a 80754 B。catalog 的 aarch64 交叉 embedded 剖面仍未单独做。"
     }
@@ -7170,7 +7170,7 @@
         "unit": "GB/s",
         "stat": "throughput",
         "direction": "higher_is_better",
-        "source": "docs/19-test-matrix.md §性能预算表（载荷层吞吐 CRC32C 1 MB ≥ 10 GB/s，硬件指令）"
+        "source": "docs/14-test-matrix.md §性能预算表（载荷层吞吐 CRC32C 1 MB ≥ 10 GB/s，硬件指令）"
       },
       "measured": {
         "stat": "throughput",
@@ -7232,7 +7232,7 @@
       "evidence": {
         "producer": "tests/e2e_test.cc 吞吐用例",
         "reproduce": "cmake --build build --target e2e_test -j4 && ./build/e2e_test",
-        "source": "README.md §7.1；docs/18-open-problems.md；docs/04-safety.md §2.4.5"
+        "source": "README.md §7.1；docs/54-release-v0.1.0.md；docs/04-safety.md §2.4.5"
       },
       "informs": [
         "M-LAT-08"
@@ -7246,7 +7246,7 @@
       "target": {
         "kind": "claim",
         "statement": "Loan 的盈亏平衡点落在 1 KB 到 64 KB 之间：小消息 Publish 更便宜，大消息 Loan 才划算",
-        "source": "docs/26-loan.md §实测：盈亏平衡点在 1 KB 到 64 KB 之间"
+        "source": "docs/16-loan.md §实测：盈亏平衡点在 1 KB 到 64 KB 之间"
       },
       "measured": {
         "stat": "ratio",
@@ -7319,9 +7319,9 @@
       "verdict": "PASS",
       "verdict_reason": "1 KB 时 Loan/Publish=0.17×（Loan 慢 6 倍），64 KB 时 25.9×（Loan 快 26 倍），交点确实落在 (1 KB, 64 KB]；1 MB 时 738×。claim 成立。",
       "evidence": {
-        "producer": "tests/loan_test.cc [8]（docs/26 §实测表）",
+        "producer": "tests/loan_test.cc [8]（docs/16 §实测表）",
         "reproduce": "cmake --build build --target loan_test -j4 && ./build/loan_test",
-        "source": "docs/26-loan.md §实测；README.md §7.1"
+        "source": "docs/16-loan.md §实测；README.md §7.1"
       },
       "informs": [
         "M-LAT-03",
@@ -7336,7 +7336,7 @@
       "target": {
         "kind": "claim",
         "statement": "两端自旋时，跨进程共享内存的可见性本身不是瓶颈（往返 p50 < 1 µs、p99 < 2 µs）",
-        "source": "docs/15-datapath-spec.md §1.2"
+        "source": "docs/12-datapath-spec.md §1.2"
       },
       "measured": {
         "stat": "p50",
@@ -7388,7 +7388,7 @@
       "evidence": {
         "producer": "tests/shm_rtt_test.cc",
         "reproduce": "cmake --build build --target shm_rtt_test -j4 && ./build/shm_rtt_test",
-        "source": "docs/15-datapath-spec.md §1.2；docs/08-performance.md §2.2"
+        "source": "docs/12-datapath-spec.md §1.2；docs/08-performance.md §2.2"
       },
       "informs": [
         "M-LAT-02"
@@ -7477,7 +7477,7 @@
         "unit": "count",
         "stat": "value",
         "direction": "lower_is_better",
-        "source": "docs/30-sanitizers.md §1（报告数 0 / 真问题 0）"
+        "source": "docs/47-sanitizers.md §1（报告数 0 / 真问题 0）"
       },
       "measured": {
         "stat": "value",
@@ -7528,12 +7528,12 @@
       ],
       "verdict": "PASS",
       "evidence": {
-        "producer": "scripts/sanitize.sh + docs/30-sanitizers.md",
+        "producer": "scripts/sanitize.sh + docs/47-sanitizers.md",
         "reproduce": "bash scripts/sanitize.sh --asan --jobs 4 && bash scripts/sanitize.sh --tsan --tsan-all --jobs 4",
-        "source": "docs/30-sanitizers.md §3.2/§4.2/§7"
+        "source": "docs/47-sanitizers.md §3.2/§4.2/§7"
       },
       "informs": [],
-      "notes": "这条不是性能指标，是验证状态。它进台账是为了让'全绿'也有可追溯的记录；不能由它推出实时性达标（docs/30 §8.4 明确说 sanitizer 构建慢 5–15 倍）。"
+      "notes": "这条不是性能指标，是验证状态。它进台账是为了让'全绿'也有可追溯的记录；不能由它推出实时性达标（docs/47 §8.4 明确说 sanitizer 构建慢 5–15 倍）。"
     },
     {
       "run_id": "S-LET/cross-arch-fingerprint",
@@ -7542,7 +7542,7 @@
       "target": {
         "kind": "claim",
         "statement": "同一输入序列 + 注入 0–3L 随机延迟后，LET 输出逐字节相同，且 x86 与 aarch64 指纹相同",
-        "source": "docs/18-open-problems.md G8；README.md §7.1"
+        "source": "docs/54-release-v0.1.0.md G8；README.md §7.1"
       },
       "measured": {
         "stat": "fingerprint",
@@ -7596,7 +7596,7 @@
       "evidence": {
         "producer": "tests/let_test.cc",
         "reproduce": "cmake --build build --target let_test -j4 && ./build/let_test",
-        "source": "docs/18-open-problems.md G8；README.md §7.1"
+        "source": "docs/54-release-v0.1.0.md G8；README.md §7.1"
       },
       "informs": [
         "M-DET-01"
@@ -7780,14 +7780,14 @@
     {
       "run_id": "S-E2E-THR-ARM/armb-jetson-5r",
       "id": "S-E2E-THR-ARM",
-      "statement": "E2E Seal+Verify 载荷吞吐（单核、纯内存、CRC-32C），aarch64 Jetson，按 docs/19 的 10 GB/s 预算判定",
+      "statement": "E2E Seal+Verify 载荷吞吐（单核、纯内存、CRC-32C），aarch64 Jetson，按 docs/14 的 10 GB/s 预算判定",
       "target": {
         "kind": "doc",
         "value": 10,
         "unit": "GB/s",
         "stat": "throughput",
         "direction": "higher_is_better",
-        "source": "docs/19-test-matrix.md §性能预算表（载荷层吞吐 CRC32C 1 MB ≥ 10 GB/s，硬件指令）"
+        "source": "docs/14-test-matrix.md §性能预算表（载荷层吞吐 CRC32C 1 MB ≥ 10 GB/s，硬件指令）"
       },
       "measured": {
         "stat": "throughput",
@@ -7859,7 +7859,7 @@
       "evidence": {
         "producer": "tests/e2e_test.cc 吞吐用例 × 5 次",
         "reproduce": "cmake --build build/linux --target e2e_test -j4 && ./build/linux/e2e_test（重复 5 次取中位）",
-        "source": "README.md §7.1（已实测的非指标项）；docs/18-open-problems.md"
+        "source": "README.md §7.1（已实测的非指标项）；docs/54-release-v0.1.0.md"
       },
       "informs": [
         "M-LAT-08"
@@ -8175,7 +8175,7 @@
       "evidence": {
         "producer": "tests/loan_test.cc [8] × 5 次（每次 1042 项断言全过）",
         "reproduce": "cmake --build build/linux --target loan_test -j4 && ./build/linux/loan_test（重复 5 次取中位）",
-        "source": "docs/26-loan.md §实测；README.md §7.1（已实测的非指标项）"
+        "source": "docs/16-loan.md §实测；README.md §7.1（已实测的非指标项）"
       },
       "informs": [
         "M-LAT-03"
@@ -8190,7 +8190,7 @@
       "target": {
         "kind": "claim",
         "statement": "Jetson 上只有 spin 模态能稳定达到 catalog 的 3 µs；凡是『睡下去再被叫醒』的模态，p99 都由调度器决定，且 phase 呈双峰（同一配置不同轮次可差 1000×）",
-        "source": "README.md §7.1（已实测的非指标项）；docs/31-latency-criteria.md §5.5"
+        "source": "README.md §7.1（已实测的非指标项）；docs/20-latency-criteria.md §5.5"
       },
       "measured": {
         "stat": "p99",
@@ -8516,7 +8516,7 @@
       "evidence": {
         "producer": "tests/lvis_sweep.cc --plan quick 与 --plan final，各 5 轮，--json 落盘后取中位",
         "reproduce": "cmake --build build/linux --target lvis_sweep -j4 && ./build/linux/lvis_sweep --plan quick --json out.json（final 同理）",
-        "source": "docs/31-latency-criteria.md §5.5/§5.6/§5.8；README.md §7.1（已实测的非指标项）"
+        "source": "docs/20-latency-criteria.md §5.5/§5.6/§5.8；README.md §7.1（已实测的非指标项）"
       },
       "informs": [
         "M-LAT-02"
@@ -8530,7 +8530,7 @@
       "target": {
         "kind": "claim",
         "statement": "L_vis is independent of payload and offer rate; the cost of 1 MiB is only in the memcpy (write side) and read bandwidth (read side)",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "measured": {
         "stat": "ratio",
@@ -8575,7 +8575,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-03",
@@ -8590,7 +8590,7 @@
       "target": {
         "kind": "claim",
         "statement": "Publish puts the 1 MiB memcpy inside L_vis; Loan puts it before Commit; the two L_total differ by 6%, so Loan buys 'no move inside the delivery interval', not 'one move less'",
-        "source": "docs/48-lat-1mb.md §5.2"
+        "source": "docs/27-lat-1mb.md §5.2"
       },
       "measured": {
         "stat": "ratio",
@@ -8639,13 +8639,13 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-03",
         "M-LAT-04"
       ],
-      "notes": "Explains why docs/26's 738x is not an end-to-end speedup, and why 15 us can only be claimed for zero-copy delivery."
+      "notes": "Explains why docs/16's 738x is not an end-to-end speedup, and why 15 us can only be claimed for zero-copy delivery."
     },
     {
       "run_id": "S-LAT-1MB-NOTIFY/wake-cost",
@@ -8654,7 +8654,7 @@
       "target": {
         "kind": "claim",
         "statement": "the p99 of a 10 Hz deep-sleep wake is 231-245 us, independent of 1 MiB; it makes 15 us impossible on any notify path",
-        "source": "docs/48-lat-1mb.md §5.1"
+        "source": "docs/27-lat-1mb.md §5.1"
       },
       "measured": {
         "stat": "p99",
@@ -8695,11 +8695,11 @@
         }
       ],
       "verdict": "PASS",
-      "verdict_reason": "5 rounds p99 231-245 us (6% spread), CPU 0.24%, ctx/msg=1: this is the floor of a 10 Hz deep-sleep wake and has nothing to do with 1 MiB (docs/31's 64 B / 10 ms p99 193 us is the same mechanism).",
+      "verdict_reason": "5 rounds p99 231-245 us (6% spread), CPU 0.24%, ctx/msg=1: this is the floor of a 10 Hz deep-sleep wake and has nothing to do with 1 MiB (docs/20's 64 B / 10 ms p99 193 us is the same mechanism).",
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-03"
@@ -8713,7 +8713,7 @@
       "target": {
         "kind": "claim",
         "statement": "L_full is bound by read bandwidth; in-place read is not faster than copy-out, so read-side zero-copy buys nothing at 1 MiB",
-        "source": "docs/48-lat-1mb.md §5.3"
+        "source": "docs/27-lat-1mb.md §5.3"
       },
       "measured": {
         "stat": "ratio",
@@ -8750,12 +8750,12 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-04"
       ],
-      "notes": "Corrects the intuition that docs/26's 45 vs 112 us might create: that comparison is single-process, depth 4, 200 frames, not cross-process 1 MiB L_full."
+      "notes": "Corrects the intuition that docs/16's 45 vs 112 us might create: that comparison is single-process, depth 4, 200 frames, not cross-process 1 MiB L_full."
     },
     {
       "run_id": "S-CRC32C-HW/table-vs-sse42",
@@ -8764,7 +8764,7 @@
       "target": {
         "kind": "claim",
         "statement": "table 0.44 GB/s, SSE4.2 single 9.4-10.7 GB/s, SSE4.2 4-way 28.7-31.9 GB/s, current-HEAD default (auto hardware) 25.26 GB/s; the 1 MiB CRC drops from 2358 us to ~37-42 us, and M-LAT-08's 115 us is reachable only with the hardware multi-way path",
-        "source": "docs/48-lat-1mb.md §5.5"
+        "source": "docs/27-lat-1mb.md §5.5"
       },
       "measured": {
         "stat": "throughput",
@@ -8811,7 +8811,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-08"
@@ -8825,7 +8825,7 @@
       "target": {
         "kind": "claim",
         "statement": "the existing e2e::Seal adds one 1 MiB memcpy: L_vis +57 us, L_total +53 us; it conflicts with Loan's zero-copy goal and needs an in-place variant",
-        "source": "docs/48-lat-1mb.md §5.4"
+        "source": "docs/27-lat-1mb.md §5.4"
       },
       "measured": {
         "stat": "p99",
@@ -8867,7 +8867,7 @@
       "evidence": {
         "producer": "tests/lat_1mb.cc --plan crc / --plan all --case ...",
         "reproduce": "./build-lat03/lat_1mb --plan crc / --plan all --case ... --json out/*.json",
-        "source": "docs/48-lat-1mb.md §5"
+        "source": "docs/27-lat-1mb.md §5"
       },
       "informs": [
         "M-LAT-08"
@@ -8885,7 +8885,7 @@
         "unit": "us",
         "stat": "p99",
         "direction": "lower_is_better",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "measured": {
         "stat": "p99",
@@ -8930,7 +8930,7 @@
       "evidence": {
         "producer": "tests/udp_pair.cc",
         "reproduce": "udp_pair --role listen/ping --bytes 1024 --seconds 60",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "ICMP 到 RK3588 约 6–11 ms。UDP 1 kHz 往返出现排队，p50 已到 90 ms。"
     },
@@ -8944,7 +8944,7 @@
         "unit": "count",
         "stat": "value",
         "direction": "lower_is_better",
-        "source": "docs/37-rk3588-soak.md"
+        "source": "docs/28-soak-72h.md"
       },
       "measured": {
         "stat": "value",
@@ -8990,7 +8990,7 @@
       "evidence": {
         "producer": "tests/soak_test.cc --minutes 30",
         "reproduce": "timeout 2100 ./build/linux/soak_test --minutes 30",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "1800.00 s，17999978 帧，10000/s，p99 0.30 µs，torn=0，内存 +0 B，句柄 9→9。72 h 与 8 h 本轮跳过。"
     },
@@ -9004,7 +9004,7 @@
         "unit": "count",
         "stat": "value",
         "direction": "higher_is_better",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "measured": {
         "stat": "value",
@@ -9037,7 +9037,7 @@
       "evidence": {
         "producer": "tools/keel_ros_bridge.cc --listen",
         "reproduce": "bash scripts/ros_listen_once.sh ./build/linux/keel-ros-bridge",
-        "source": "docs/89-gap-close.md"
+        "source": "docs/52-gap-close.md"
       },
       "notes": "成功行：keel-ros-bridge listen spdp=1 sedp=1 samples=1 ros=1 topic=rt/chatter type=std_msgs::msg::dds_::String_。x86 无 ROS 2，退出 77。"
     }

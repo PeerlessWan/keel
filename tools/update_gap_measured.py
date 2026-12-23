@@ -72,7 +72,7 @@ def jit_record(run_id, statement, value, p50, samples, cond, extra_deltas, notes
         "evidence": {
             "producer": "bench/runner.cc W3 jitter（5 轮取中位）",
             "reproduce": "g++ -O2 -std=c++17 -Iinclude -pthread -o build/linux/runner bench/runner.cc && ./build/linux/runner --rounds 5 --workloads W3",
-            "source": "docs/89-gap-close.md",
+            "source": "docs/52-gap-close.md",
         },
         "notes": notes,
     }
@@ -132,7 +132,7 @@ def lat03(run_id, variant, statement, target, value, p50, rounds, modality, note
         "evidence": {
             "producer": "tests/lat_1mb.cc --plan all --rounds 5",
             "reproduce": "./build/linux/lat_1mb --plan all --case CASE --rounds 5",
-            "source": "docs/89-gap-close.md",
+            "source": "docs/52-gap-close.md",
         },
         "notes": notes,
     }
@@ -229,7 +229,7 @@ def main() -> None:
             "evidence": {
                 "producer": "tests/lat_1mb.cc --plan all --case publish-queue-spin --rounds 5",
                 "reproduce": "./build/linux/lat_1mb --plan all --case publish-queue-spin --rounds 5",
-                "source": "docs/89-gap-close.md",
+                "source": "docs/52-gap-close.md",
             },
             "notes": "L_full p99 中位 152.09 µs > 100。Publish 路径搬两次 1 MB，受内存带宽支配。",
         },
@@ -269,7 +269,7 @@ def main() -> None:
             "evidence": {
                 "producer": "tests/lat_1mb.cc --plan all --case loan-queue-spin --rounds 5",
                 "reproduce": "./build/linux/lat_1mb --plan all --case loan-queue-spin --rounds 5",
-                "source": "docs/89-gap-close.md",
+                "source": "docs/52-gap-close.md",
             },
             "notes": "L_full p99 中位 74.60 µs ≤ 100。",
         },
@@ -317,7 +317,7 @@ def main() -> None:
             "evidence": {
                 "producer": "tests/cmp_sweep.cc --full",
                 "reproduce": "./build/linux/cmp_sweep --full",
-                "source": "docs/89-gap-close.md",
+                "source": "docs/52-gap-close.md",
             },
             "notes": "头 p99 95.693 µs，尾 p99 69.693 µs，比值 0.728 ≤ 2，尾部没有继续抬升。同批双流水线：A 读者每帧忙等 3 ms 时，B 的 p99 为 0.462 µs，对照单独跑 B 为 0.917 µs，比值 0.504。",
         },
@@ -372,7 +372,7 @@ def main() -> None:
             "unit": "us",
             "stat": "p99",
             "direction": "lower_is_better",
-            "source": "docs/89-gap-close.md",
+            "source": "docs/52-gap-close.md",
         },
         "measured": {
             "stat": "p99",
@@ -404,7 +404,7 @@ def main() -> None:
         "evidence": {
             "producer": "tests/udp_pair.cc",
             "reproduce": "udp_pair --role listen/ping --bytes 1024 --seconds 60",
-            "source": "docs/89-gap-close.md",
+            "source": "docs/52-gap-close.md",
         },
         "notes": "ICMP 到 RK3588 约 6–11 ms。UDP 1 kHz 往返出现排队，p50 已到 90 ms。",
     }

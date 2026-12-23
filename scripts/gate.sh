@@ -13,7 +13,7 @@
 #                                           #   基准 3 轮；x86 基线机目标 2.5 分钟内
 #   bash scripts/gate.sh --skip-soak        # 全量 ctest 里排除 soak_test
 #   bash scripts/gate.sh --skip-asan        # 跳过 sanitizer 项
-#   bash scripts/gate.sh --skip-bench       # 跳过基准回归项（不推荐，见 docs/44-gate.md）
+#   bash scripts/gate.sh --skip-bench       # 跳过基准回归项（不推荐，见 docs/25-gate.md）
 #   bash scripts/gate.sh --skip phase_test  # 排除某个测试（可重复）
 #   bash scripts/gate.sh --retry 2          # ctest/ASan/bench 失败后重跑，最多 2 次
 #   bash scripts/gate.sh --out FILE         # 表格额外写一份到 FILE
@@ -40,7 +40,7 @@
 # 注意:
 #   * 本脚本只支持 Linux（与项目一致）。
 #   * 不要并发跑同一台机器上的两个 gate：ctest / asan 项里的用例仍会互相抢
-#     /dev/shm 段名（xproc 项已经用运行前缀隔离，见 docs/54-xproc.md §5）。
+#     /dev/shm 段名（xproc 项已经用运行前缀隔离，见 docs/31-xproc.md §5）。
 #   * 默认不清理 build/gate/，增量构建才能让 --fast 保持在 2.5 分钟内；
 #     需要干净构建时手工 `rm -rf build/gate`。
 # =============================================================================
@@ -76,7 +76,7 @@ usage() {
   --skip-asan      跳过 ASan+UBSan 项（表中显示 SKIP）
   --skip-bench     跳过基准回归项（不推荐；只在基准机被别的负载占满时临时用）
   --skip NAME      从 ctest / ASan / xproc 中排除测试 NAME（可重复；--fast 默认排除
-                   还在开发中的实验性测试，见 docs/44-gate.md）
+                   还在开发中的实验性测试，见 docs/25-gate.md）
   --retry N        ctest / ASan 失败后按测试名 -R 重跑失败项，最多 N 次；
                    bench 失败后重新测量，最多 N 次。重试后通过记为 WARN
                    （cause=env），仍失败才算 FAIL；bench 只有同一指标在
@@ -99,7 +99,7 @@ usage() {
 
 日志: build/gate/<item>.log。每个外部命令都有超时，可用 KEEL_GATE_*_TIMEOUT
 环境变量覆盖；KEEL_GATE_BENCH_ROUNDS 改基准轮数；KEEL_GATE_STRICT_SHM=1 把
-本次运行期间新出现的 /dev/shm 段升级为 FAIL（见 docs/44-gate.md）。
+本次运行期间新出现的 /dev/shm 段升级为 FAIL（见 docs/25-gate.md）。
 
 退出码: 0 全部 PASS/WARN/SKIP；1 有 FAIL；2 用法错误。
 USAGE_EOF
@@ -535,7 +535,7 @@ item_exe() {
     done <"${targets_file}"
 
     # "孤儿目标"：二进制产出了，但没有任何 ctest 用例执行它，也不在工具白名单里。
-    # 这正是 jit_w5 / fuzz_yaml 在 docs/57 定案之前的形态：只建不测，代码从未被
+    # 这正是 jit_w5 / fuzz_yaml 在 docs/30 定案之前的形态：只建不测，代码从未被
     # 执行过，无论它对不对门禁都是绿的。只告警不 FAIL——工具类目标本来就可以没有
     # 测试；这一条给的是信号，不是判据。
     if ctest --test-dir "${BUILD_DIR}" --show-only=json-v1 >"${json}" 2>>"${log}"; then
@@ -638,7 +638,7 @@ item_headers() {
 # 文件**，否则两个数字会各自漂移。
 #
 # 没装 clang-format 记 SKIP，不 FAIL：三台测试机都没有它（已知情况），而 clang-format
-# 各版本的输出有差异（scripts/check-style.sh 的注释、docs/44 §10.4）。装了就用，
+# 各版本的输出有差异（scripts/check-style.sh 的注释、docs/25 §10.4）。装了就用，
 # 让"这台机器上恰好装了什么版本"决定门禁红绿是不对的。
 find_clang_format() {
     local candidate
@@ -1095,7 +1095,7 @@ item_asan() {
 }
 
 # ------------------------------------------------------------------ 7. xproc
-# 跨进程套件只有一个入口：scripts/xproc.sh（文档 docs/54-xproc.md）。
+# 跨进程套件只有一个入口：scripts/xproc.sh（文档 docs/31-xproc.md）。
 # 这里只做四件事：按 --skip 收窄用例集、给一个硬超时、传对构建目录、把它的
 # 机器可读汇总（XP_SUMMARY）翻译成 gate 的一行。torn / flaky / 泄漏的判定全部
 # 留在 xproc.sh 里——在 gate 里重复实现一遍判据是上一版最糟的地方。
@@ -1169,7 +1169,7 @@ item_xproc() {
     leak="$(xproc_summary "${log}" leak)"
 
     # SKIP>0 不是失败，但必须**显式**呈现：/dev/shm 满时 shm_* 打印 [skip] 并
-    # exit 0，只数退出码会把"没测"记成"通过"（docs/54-xproc.md §5④）。
+    # exit 0，只数退出码会把"没测"记成"通过"（docs/31-xproc.md §5④）。
     if [ -n "${skip}" ] && [ "${skip}" -gt 0 ]; then
         skip_note=" (${skip} skipped)"
     fi
@@ -1466,7 +1466,7 @@ item_bench() {
     #      N 次独立测量里每次都超限，已经不是"一次坏运行"。
     #   2) 交集为空（不同指标各失败一次）-> WARN flaky，逐条记在日志里。
     #   3) 复现的只有 W2.p99 -> WARN：W2 每轮 50 个样本，p99 没有判决力，
-    #      这是 docs/44-gate.md §8.10 的显式盲区，不是本次新增的放宽。
+    #      这是 docs/25-gate.md §8.10 的显式盲区，不是本次新增的放宽。
     intersect_text="$(printf '%s' "${intersect_failed}" | tr '\n' ' ')"
     intersect_non_w2="$(printf '%s\n' "${intersect_failed}" |
         grep -v -E '^W2\.p99$' | grep -c . 2>/dev/null || true)"

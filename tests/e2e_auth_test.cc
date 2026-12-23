@@ -1,12 +1,12 @@
 // Keel E2E 帧认证（include/keel/e2e_auth.h）的测试。
 //
-// 对应用户可见的问题：docs/52 F04 —— "知道 DataID 且重算 CRC 的伪造帧被接受"。
+// 对应用户可见的问题：docs/29 F04 —— "知道 DataID 且重算 CRC 的伪造帧被接受"。
 // 本文件要证明的核心不是"认证器自己自洽"，而是两条：
 //   1. 没有密钥的一方**造不出**被接受的帧（哪怕 CRC 完全合法、DataID 完全正确）；
 //   2. 有密钥的一方**不会**被旧帧骗过（seq 被标签覆盖；整帧重放交给 Checker）。
 //
 // 与 ring_test.cc / e2e_test.cc 一样：不用 gtest，CHECK 计数 + main 返回退出码。
-// 用例命名对应 docs/19-test-matrix.md 的 L1 层（纯函数、无 IO、无并发）。
+// 用例命名对应 docs/14-test-matrix.md 的 L1 层（纯函数、无 IO、无并发）。
 //
 // 黄金向量的来源（刻意不经过被测代码）：
 //   - `SipHashPublishedVectors` 的期望值取自 SipHash 参考实现（veorq/SipHash）的
@@ -14,7 +14,7 @@
 //     0,1,2,3,4,5,6,15 这些值在公开测试向量集中逐字节可查。
 //   - 帧标签（`FrameGoldenVectors`）由一份独立的 Python SipHash-2-4 参考实现算出，
 //     该实现先用上面同一批公开向量自校验，再对**手写的** e2e 帧字节求标签；脚本
-//     与完整输出记在 docs/62-e2e-auth.md 附录。所以这里钉的是"线格式 + 算法"，
+//     与完整输出记在 docs/38-e2e-auth.md 附录。所以这里钉的是"线格式 + 算法"，
 //     不是"实现和自己一致"。
 
 #include "keel/e2e_auth.h"
@@ -877,7 +877,7 @@ void AuthCheckerPipeline() {
 // T-U-E2EAUTH-012 吞吐：1 KB / 64 KB 的 Seal 与 Verify，单位 MB/s。
 //
 // 只打印、不做硬门禁（绝对值随机型/频率/负载变化）。判据是与 CRC-32C 的对照：
-// 认证比 CRC 贵 4–9 倍，这是"给每帧加认证"的真实成本，见 docs/62 §6。
+// 认证比 CRC 贵 4–9 倍，这是"给每帧加认证"的真实成本，见 docs/38 §6。
 void AuthThroughput() {
     struct Shape {
         const char* label;

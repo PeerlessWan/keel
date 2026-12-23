@@ -1,6 +1,6 @@
 // Keel 数据面：单写者广播环（SPMC），**偏移量布局**，可直接落在共享内存段上。
 //
-// 设计规格见 docs/14-rebuild-from-scratch.md §4 与 docs/15-datapath-spec.md。
+// 设计规格见 docs/12-datapath-spec.md §4 与 docs/12-datapath-spec.md。
 //
 // 三条不变量（改动前必须先读）：
 //   1. Publish 只能由一个线程调用（单写者）。
@@ -14,7 +14,7 @@
 //
 // 热点路径上没有原子 RMW：写者一次 release 存储，读者只写自己缓存行的游标。
 //
-// 槽位完整性校验（可选，见 docs/71-ring-integrity.md）：
+// 槽位完整性校验（可选，见 docs/45-ring-integrity.md）：
 //   - 关闭时（默认）段长公式、所有偏移与旧布局**逐字节相同**，热路径上不多一条指令；
 //   - 打开时载荷之后多一块 slot_count × 4 B 的 CRC-32C 数组，发布侧写、读取侧验；
 //   - CRC 由段头记录（`integrity`），两端不一致直接拒绝挂载，绝不"降级成不校验"。

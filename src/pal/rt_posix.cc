@@ -18,10 +18,10 @@
 //   - _GNU_SOURCE 必须在**任何** include 之前定义：pthread_setaffinity_np、
 //     cpu_set_t、CPU_ZERO、pthread_setname_np 全是 GNU 扩展，而 <string> 这类
 //     头会先把 glibc 的特性宏定死，之后再定义就没用了。写法与
-//     docs/22-posix-portability.md §5 的建议一致。
+//     下面各条就是本文件采用的写法。
 //   - 绑核分支收窄到 __linux__：macOS 没有 pthread_setaffinity_np，BSD 的
 //     cpuset_setaffinity 语义也不同。非 Linux 的 POSIX 走「如实报告能力不可用」，
-//     不假装成功（这是 docs/22 §5 P2-3 同一类问题）。
+//     不假装成功。
 //   - 亲和性与调度参数是**每线程**的，本文件全部作用于 pthread_self()。
 //   - SCHED_FIFO/SCHED_RR 对非特权进程必然 EPERM。这是设计好的降级路径：写
 //     warning、返回 false，绝不 abort。放开手段是 CAP_SYS_NICE 或 RLIMIT_RTPRIO>0。

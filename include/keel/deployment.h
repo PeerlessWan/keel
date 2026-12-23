@@ -48,7 +48,7 @@
 //
 // 多发布者（2026-12-16 定案：**承认未实现**，不再放行）：
 //   `ChannelSpec::many` 此前是一张"校验放行条"——`many == true` 时 `Validate` 跳过
-//   `E_MULTI_PUBLISHER`。但数据面是单写者环（docs/15 §3），运行期从来没有多发布者
+//   `E_MULTI_PUBLISHER`。但数据面是单写者环（docs/12 §3），运行期从来没有多发布者
 //   实现：`Context::Build` 必然用 `E_CONTEXT_MULTI_WRITER` 拒绝，而只跑 `Validate`
 //   的工具链（`keel-cli` 的部署检查与导出、`budget::Compute`、任何 CI 门禁）会把
 //   这张图当成合法——**校验层在替一个不存在的能力背书**。
@@ -62,16 +62,16 @@
 //   报成"格式错误"，也破坏 `ChannelSpec` 的源码/二进制兼容。
 //
 // 帧认证（ChannelSpec::auth，2026-12-16 补）：
-//   部署图只声明**模式**，密钥永不进图（docs/62 §4）。认证模式参与段布局——数据面
+//   部署图只声明**模式**，密钥永不进图（docs/38 §4）。认证模式参与段布局——数据面
 //   的槽位是 payload_bytes + 12 + tag——因此内存池核算（E_POOL_TOO_SMALL）按同一
 //   口径加钱；`auth: none` 时开销恰好为 0，与加认证之前的图逐字节一致。
-//   校验规则、与 E2E CRC 的关系、性能判据见 docs/72-channel-auth.md。
+//   校验规则、与 E2E CRC 的关系、性能判据见 docs/46-channel-auth.md。
 //
 // 槽位完整性校验（ChannelSpec::integrity，2026-12-16 补）：
 //   与帧认证**正交**：认证开销在槽位**内**（slot_bytes = payload + e2e 头 + tag），
 //   CRC 数组在段**尾**（`AlignUp(depth × 4, 64)` B），槽位大小不变。打开后环层在
 //   发布时记一次 CRC-32C、读取/借用时校验一次，坏帧返回 `dp::ReadStatus::kCorrupt`
-//   且不交付（docs/71）。内存池核算（E_POOL_TOO_SMALL）直接调
+//   且不交付（docs/45）。内存池核算（E_POOL_TOO_SMALL）直接调
 //   `dp::Ring::RequiredBytes(depth, payload, readers, integrity)`——与建段同一个函数，
 //   所以"校验通过但建段失败"在结构上不可能发生；`integrity: off` 时布局与核算都与
 //   加这个字段之前逐字节一致（默认值就是 off）。
@@ -151,12 +151,12 @@
 //   映射期（executor_plan.h）已经**没有**"表达不了"的字段：rr / nice / stack_kb
 //   全部落地（栈在 pthread_create 之前写 pthread_attr_t，nice 在线程入口
 //   setpriority，rr 如实映射成 SCHED_RR）。原先的 W_EXECUTOR_UNSUPPORTED 随之
-//   退场，见 docs/66-sched-attrs.md。
+//   退场，见 docs/42-sched-attrs.md。
 //
 //   SCHED_DEADLINE（2026-12 补）是这套执行器里**唯一**不能走创建期的策略：
 //   runtime/deadline/period 只存在于 sched_setattr 的 sched_attr 里，POSIX 的
 //   sched_param 装不下。所以执行器层只负责声明与**校验**（带宽自洽、宿主 period
-//   上下限、单核带宽和），落地顺序与代价见 docs/66 §11 与 include/keel/scheduler.h。
+//   上下限、单核带宽和），落地顺序与代价见 docs/42 §11 与 include/keel/scheduler.h。
 //
 // LET 历史深度的推导（docs §5.3、docs/07 §2.6）：
 //
@@ -243,8 +243,8 @@ enum class Delivery {
 /// `ParseAuthMode` 唯一映射。
 ///
 /// **部署图只声明模式，不声明密钥**：密钥一旦写进部署图，就会被复制、打印、进
-/// 日志、进版本库——那等于公开 SipHash 的 128 位密钥（docs/62 §4 明确禁止）。
-/// 密钥由装配层注入，见 `context.h` 的 `AuthKeyring` 与 docs/72 §2 的威胁模型。
+/// 日志、进版本库——那等于公开 SipHash 的 128 位密钥（docs/38 §4 明确禁止）。
+/// 密钥由装配层注入，见 `context.h` 的 `AuthKeyring` 与 docs/46 §2 的威胁模型。
 enum class AuthMode {
     kNone,   ///< 不认证：帧与加认证之前逐字节一致（数据面不加 e2e 头、不加 tag）
     kMac32,  ///< 4 B 标签（SipHash-2-4 截断到低 32 位）：省 4 B 带宽，抗穷举 2^32
@@ -313,7 +313,7 @@ inline size_t AuthFrameOverhead(AuthMode mode) {
 /// static_assert 与 `keel::e2e::kMaxPayloadSize` 对齐。
 inline constexpr size_t kAuthMaxPayloadBytes = 0xFFFF;
 
-/// 槽位完整性校验模式（环层 CRC-32C，见 docs/71-ring-integrity.md）。
+/// 槽位完整性校验模式（环层 CRC-32C，见 docs/45-ring-integrity.md）。
 ///
 /// 与 `AuthMode` 同一个理由保留独立枚举：部署层不 include `channel.h`（那是数据面
 /// 模块），所以把 `ChannelOptions::integrity` 的两态镜像成部署层的纯数据。字符串
@@ -324,7 +324,7 @@ inline constexpr size_t kAuthMaxPayloadBytes = 0xFFFF;
 /// 开关加钱，否则 `E_POOL_TOO_SMALL` 会漏报。关闭时布局与关闭之前逐字节一致。
 ///
 /// 与 `auth` 正交：`auth` 解决"这一帧是谁发的/有没有被改"，`integrity` 解决
-/// "段里这一槽被动过没有"；两者可以同开（docs/71 §5 讨论了两份 CRC 的重复付费）。
+/// "段里这一槽被动过没有"；两者可以同开（docs/45 §5 讨论了两份 CRC 的重复付费）。
 enum class Integrity {
     kOff,  ///< 不存 CRC、不校验（默认）：段布局与热路径与关闭之前逐字节一致
     kOn,   ///< 每槽 4 B CRC-32C（段尾独立数组），发布时写、读取/借用时验
@@ -401,9 +401,9 @@ struct ChannelSpec {
     ///   - `many == true`（哪怕只有一个发布者）→ `E_MANY_UNSUPPORTED`；
     ///   - `many == false` 且 ≥ 2 个发布者      → `E_MULTI_PUBLISHER`。
     ///
-    /// 为什么保留而不是删：数据面是单写者环（docs/15 §3），一个环只有一个写者，
+    /// 为什么保留而不是删：数据面是单写者环（docs/12 §3），一个环只有一个写者，
     /// 两个发布者写同一段既没有互斥、到达顺序也不确定——要支持多写者得付出 RMW 与
-    /// 不确定语义的代价，那是整个数据面性能论证的地基（docs/14 §2、§4.6）。
+    /// 不确定语义的代价，那是整个数据面性能论证的地基（docs/12 §2、§4.6）。
     /// 在实现之前，正确做法是**拆成多条通道 + 显式汇聚组件**（`merger.h` 的
     /// `Merger`：N 条单写者通道 → 1 条单写者通道）。
     ///
@@ -431,7 +431,7 @@ struct ChannelSpec {
     ///   - `mac32/mac64` 且 `payload_bytes > 65535` → `E_AUTH_PAYLOAD_TOO_LARGE`
     ///     （认证帧的 length 字段是 16 位，装不下更大的载荷）；
     ///   - `mac32` → `W_AUTH_MAC32_WEAK` 警告（32 位标签的伪造成功率约 2^-32，
-    ///     对"每秒 10 万帧"的攻击者不是安全裕度，见 docs/72 §7）。
+    ///     对"每秒 10 万帧"的攻击者不是安全裕度，见 docs/46 §7）。
     ///
     /// **密钥不在部署图里**：这里只声明"这条通道要认证"。密钥由
     /// `ContextOptions::auth_keys`（`AuthKeyring`）在 Build 期注入；声明了认证却
@@ -448,7 +448,7 @@ struct ChannelSpec {
     /// 与 `auth` 正交、可同开：`auth` 的开销在槽位内，`integrity` 的在段尾。
     /// **两端必须一致**：开关记在段头，不一致时 `Subscriber::Open` 直接失败
     /// （`channel.h` 的诊断会写出"段头 integrity=on，本端 integrity=off"），
-    /// 绝不降级成"不校验"。为什么默认关、什么时候该开，见 docs/71 §4-§6。
+    /// 绝不降级成"不校验"。为什么默认关、什么时候该开，见 docs/45 §4-§6。
     Integrity integrity = Integrity::kOff;
 
     /// 读者租约（纳秒）。0 = 用 ChannelOptions 的默认值（200 ms）。
@@ -968,7 +968,7 @@ struct ExecutorHost {
 /// | ×1000；0 = 不限制（wcet 未知时不假装有预算） |
 ///
 /// `policy` / `nice` / `stack_kb` 以前是"`ScheduleConfig` 装不下"的三项，现在
-/// 全部有落点（见 executor_plan.h 的映射表与 docs/66-sched-attrs.md）：
+/// 全部有落点（见 executor_plan.h 的映射表与 docs/42-sched-attrs.md）：
 /// 策略如实映射、栈走创建期 pthread_attr_t、nice 在线程入口 setpriority。
 struct ScheduleBinding {
     std::string component;      // 组件名
@@ -1027,7 +1027,7 @@ inline std::map<std::string, size_t> ExecutorThreadCounts(const GraphSpec& graph
 /// "没声明栈大小"不等于"不占地址空间"，核算时假装是 0 会让栈这一项永远显得免费。
 ///
 /// **决策：这笔账不进内存池预算（E_POOL_TOO_SMALL / process_pool_bytes）。**
-/// 理由见文件末尾 `ExecutorStackBytes` 的实现处与 docs/59-deploy-cores.md §6：
+/// 理由见文件末尾 `ExecutorStackBytes` 的实现处与 docs/35-deploy-cores.md §6：
 /// 池是 `/dev/shm` 段（跨进程、tmpfs、受 RLIMIT_MEMLOCK/配额约束），线程栈是
 /// 进程私有地址空间（虚拟保留、按需提交、受 RLIMIT_STACK/RLIMIT_AS 约束），
 /// 两者混在一起会让 `E_POOL_TOO_SMALL` 指向错误的对象。这里只负责**算得出来**，
@@ -1202,7 +1202,7 @@ inline constexpr size_t kMaxPoolLayoutArg = size_t{1} << 20;
 /// `integrity` 必须与建段时的开关一致：打开后段尾多一块 `AlignUp(depth × 4, 64)` 的
 /// CRC-32C 数组，段更长（槽位大小不变）。算少了就是"加载期校验通过、建段失败"，
 /// 所以这里不自己乘一遍公式，而是把 `dp::Ring::RequiredBytes` 的第四个参数透传——
-/// 预算与真实分配**共用一个函数**，结构上不可能漂移（docs/71 §5）。
+/// 预算与真实分配**共用一个函数**，结构上不可能漂移（docs/45 §5）。
 inline size_t PoolSegmentBytes(size_t history, size_t payload_bytes, size_t subscribers,
                                bool integrity = false) {
     const size_t depth = RoundUpPow2(history);
@@ -1850,7 +1850,7 @@ inline ExecutorPlan BuildExecutorPlan(const GraphSpec& graph, const ExecutorHost
     // 内核**不会**因此拒绝：DL 的准入分母是 root domain 的全部 CPU
     // （0.95 × CPU 数），所以两颗核上各 100% 也能过。但一颗核上两个 DL 线程各
     // 60% 时，CBS 无论如何排不出这个时间表——保证在这颗核上不成立，会稳定丢周期。
-    // 判据说到底是「runtime 是上界而不是需求」，所以只警告不拒绝（见 docs/66 §11.3）。
+    // 判据说到底是「runtime 是上界而不是需求」，所以只警告不拒绝（见 docs/42 §11.3）。
     {
         std::map<int, double> bandwidth_by_core;  // 核号 -> Σ(runtime/period)
         std::map<int, std::vector<std::string>> owners_by_core;
@@ -1976,7 +1976,7 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
                     "W_AUTH_MAC32_WEAK",
                     "通道 \"" + channel.name +
                         "\" 使用 auth: mac32（4 B 标签）：伪造成功率约 2^-32，且没有 key id/"
-                        "轮换。它省下的 4 B 带宽换不到性能（截断是免费的，见 docs/62 §6）；"
+                        "轮换。它省下的 4 B 带宽换不到性能（截断是免费的，见 docs/38 §6）；"
                         "除非链路带宽是硬约束，否则建议 mac64"));
             }
         }
@@ -2691,12 +2691,12 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph) {
     }
 
     // ---- 5. 发布者：多发布者 / 无发布者 ---------------------------------------
-    // 多发布者**没有实现**：数据面是单写者环（docs/15 §3），一个环只有一个写者，
+    // 多发布者**没有实现**：数据面是单写者环（docs/12 §3），一个环只有一个写者，
     // 两个发布者写同一段既没有互斥、到达顺序也不确定，所以这两种写法都拒绝：
     //   - `many == true`            → E_MANY_UNSUPPORTED：声明了一个不存在的能力；
     //   - `many == false` 且 ≥ 2 个发布者 → E_MULTI_PUBLISHER：默认规则被违反。
     // 必须是 error 而不是 warning：`keel-cli` 的部署检查/导出与只跑 Validate 的 CI
-    // 门禁只数 error，warning 等于放行（docs/68 §6.3）。一条通道只报一条：many=true
+    // 门禁只数 error，warning 等于放行（docs/44 §6.3）。一条通道只报一条：many=true
     // 就是根因，此时不再叠一条 E_MULTI_PUBLISHER（与 E_TYPE_* 的"根因只报一次"同例）。
     for (size_t i = 0; i < graph.channels.size(); ++i) {
         const ChannelSpec& channel = graph.channels[i];

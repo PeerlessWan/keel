@@ -579,7 +579,7 @@
             "evidence": "metrics/measured.json#M-LAT-02/armb-jetson-hybrid-b50"
           }
         ],
-        "consequence": "spread > 10 的 variant/环境组合，在 docs/31 §6 里标『p99 不可定义』：对外只能引用分布（中位 + 极差 + >100 µs 比例），不得写成『p99 = X µs，达标/不达标』。这条规则不会把任何已 FAIL 的档位变成 PASS——它只禁止用最好的那一轮去宣称 PASS。"
+        "consequence": "spread > 10 的 variant/环境组合，在 docs/20 §6 里标『p99 不可定义』：对外只能引用分布（中位 + 极差 + >100 µs 比例），不得写成『p99 = X µs，达标/不达标』。这条规则不会把任何已 FAIL 的档位变成 PASS——它只禁止用最好的那一轮去宣称 PASS。"
       },
       "conditions": {
         "arch": "x86_64",
@@ -662,9 +662,9 @@
             "modality": "notify（futex/sem/eventfd，读者不占核）",
             "samples": ">= 20000（p99）；p99.9 需 >= 100000"
           },
-          "source": "docs/31-latency-criteria.md §6.1 / §5.7",
+          "source": "docs/20-latency-criteria.md §6.1 / §5.7",
           "note": "阈值不是能力上限，是共享机上『别把宿主噪声当回归』的下限：11 次里 10 次 p99 过 50 µs，但 p99.9 只有 1/4 条记录过 500 µs。p99 不可定义（极差 11.4×），判决只能用 5 轮中位数 + 最差一轮。",
-          "basis": "实测：同一配置（sem / diff / 1 ms / 默认 slack）11 次 run，p99 ∈ [5.23, 59.45] µs，中位 26.41，11 次里 10 次 ≤ 50 µs。50 µs 是『在不设防的共享机上别把宿主噪声当回归』的下限，不是能力上限；p99 不可定义（极差 11.4×），判决用 5 轮中位数 + 最差一轮 ≤ 2×50。（docs/31-latency-criteria.md §5.7 / §6.1；metrics/measured.json#M-LAT-02/x86-sem-series-11）"
+          "basis": "实测：同一配置（sem / diff / 1 ms / 默认 slack）11 次 run，p99 ∈ [5.23, 59.45] µs，中位 26.41，11 次里 10 次 ≤ 50 µs。50 µs 是『在不设防的共享机上别把宿主噪声当回归』的下限，不是能力上限；p99 不可定义（极差 11.4×），判决用 5 轮中位数 + 最差一轮 ≤ 2×50。（docs/20-latency-criteria.md §5.7 / §6.1；metrics/measured.json#M-LAT-02/x86-sem-series-11）"
         },
         "notify-rt-isolated": {
           "name": "跨进程 64 B · 通知唤醒（E2 隔离核 + RT）",
@@ -717,9 +717,9 @@
             "modality": "notify（futex/eventfd/sem，读者不占核）",
             "samples": ">= 600000"
           },
-          "source": "docs/31-latency-criteria.md §6.1（E2 档）",
-          "note": "这是 catalog 原始声明的条件；至今没有在该条件下测过（本机拿不到 isolcpus 与 SCHED_FIFO）。p99.9 <= 500 µs 是继承的保守上界，没有实测依据，E2 测出后必须由实测反推（见 docs/31 §10.1）。",
-          "basis": "无实测：15 µs 沿用 catalog 原始声明的 E2 条件目标，从未在 isolcpus + nohz_full + SCHED_FIFO + mlockall + C-state 禁用的条件下测过（台账唯一一条是 UNMEASURED）。本档任何数字都不得对外引用，直到 E2 测台按 docs/31 §9 跑过 --plan extras。（docs/31-latency-criteria.md §5.4 / §5.8 / §10.1）",
+          "source": "docs/20-latency-criteria.md §6.1（E2 档）",
+          "note": "这是 catalog 原始声明的条件；至今没有在该条件下测过（本机拿不到 isolcpus 与 SCHED_FIFO）。p99.9 <= 500 µs 是继承的保守上界，没有实测依据，E2 测出后必须由实测反推（见 docs/20 §10.1）。",
+          "basis": "无实测：15 µs 沿用 catalog 原始声明的 E2 条件目标，从未在 isolcpus + nohz_full + SCHED_FIFO + mlockall + C-state 禁用的条件下测过（台账唯一一条是 UNMEASURED）。本档任何数字都不得对外引用，直到 E2 测台按 docs/20 §9 跑过 --plan extras。（docs/20-latency-criteria.md §5.4 / §5.8 / §10.1）",
           "provisional": true,
           "provisional_reason": "15 µs 是目标不是结果：条件（隔离核 / SCHED_FIFO / mlockall）在本机全部拿不到（EPERM），没有任何一条记录满足本档的 conditions_exact_required。",
           "missing": [
@@ -747,7 +747,7 @@
             "requires_runs": 5,
             "representative": "单轮 p99 可用；仍须报 4–5 轮的中位与极差",
             "basis": "1 kHz 同配置 4 次：0.48（grid）/ 0.52（run B）/ 0.57（run A）/ 0.593（Jetson），极差 1.24×——三种模态里唯一 p99 可定义的。p99.9 0.713–5.26 µs（极差 7.4×，仍在 10 以内，但 2 万样本下只有 20 个点）。",
-            "evidence": "metrics/measured.json#M-LAT-02/x86-spin-runB; docs/31-latency-criteria.md 附录 A"
+            "evidence": "metrics/measured.json#M-LAT-02/x86-spin-runB; docs/20-latency-criteria.md 附录 A"
           },
           "applicability": {
             "dedicated_core": "必须：读者独占一个物理核（pin + isolcpus/nohz_full），发布者绑另一个核。",
@@ -785,9 +785,9 @@
             "modality": "spin（读者纯轮询，不进内核）",
             "samples": ">= 20000"
           },
-          "source": "docs/31-latency-criteria.md §6.1 / §5.6a",
+          "source": "docs/20-latency-criteria.md §6.1 / §5.6a",
           "note": "必须声明独占核；读者核上多 1 个忙线程 p99 从 0.52 µs 涨到 2240 µs（4300×）。p99 可定义（极差 1.24×），所以 3 µs 可以直接与单轮 p99 比；p99.9 <= 10 µs 是 p99 目标的 3.3×，用来抓宿主抢占（实测最差 5.26）。CPU 上界 100% = 一个整核：超过说明读者用了多个线程/核，已不是本模态。",
-          "basis": "实测：1 kHz 同配置 4 次 p99 = 0.48 / 0.52 / 0.57 / 0.593 µs（极差 1.24×），3 µs = 5–6× 余量；p99.9 0.713–5.26 来自宿主抢占（docs/31 §5.1 / §6.1；metrics/measured.json#M-LAT-02/x86-spin-runB）。"
+          "basis": "实测：1 kHz 同配置 4 次 p99 = 0.48 / 0.52 / 0.57 / 0.593 µs（极差 1.24×），3 µs = 5–6× 余量；p99.9 0.713–5.26 来自宿主抢占（docs/20 §5.1 / §6.1；metrics/measured.json#M-LAT-02/x86-spin-runB）。"
         },
         "phase": {
           "name": "跨进程 64 B · 相位锁定（睡到到达前再短自旋）",
@@ -853,9 +853,9 @@
             "modality": "phase（budget >= 2×(slack + 唤醒 p99)）",
             "samples": ">= 20000"
           },
-          "source": "docs/31-latency-criteria.md §6.1 / §5.5 / §5.8",
+          "source": "docs/20-latency-criteria.md §6.1 / §5.5 / §5.8",
           "note": "只适用于周期已知且稳定的通道（变周期/事件驱动退回 02-N）；budget 必须覆盖定时器 slack + 唤醒 p99。p99 不可定义（1133×），因此 3 µs 只能与 5 轮中位数比；p99.9 <= 10 µs（= p99 目标的 3.3×）用来抓『被抢一次就整段崩』——x86 两条 2 万样本 run 一条 1.20 µs、一条 1567.9 µs，正是这条要拦的形状。",
-          "basis": "实测：x86 两次独立 run p99 0.58 / 0.58 µs、CPU 4.5–4.8%；ARM 5 轮 p99 中位 38.377、极差 1133×，按 LAT02-R1 判为『p99 不可定义』。3 µs 只对『读者在到达前已醒且不被剥夺』成立，共享机上不可判（docs/31 §5.1 / §5.9 / §6.1）。"
+          "basis": "实测：x86 两次独立 run p99 0.58 / 0.58 µs、CPU 4.5–4.8%；ARM 5 轮 p99 中位 38.377、极差 1133×，按 LAT02-R1 判为『p99 不可定义』。3 µs 只对『读者在到达前已醒且不被剥夺』成立，共享机上不可判（docs/20 §5.1 / §5.9 / §6.1）。"
         },
         "hybrid": {
           "name": "跨进程 64 B · 先旋后睡（诊断模态）",
@@ -881,7 +881,7 @@
           },
           "applicability": {
             "shared_vm": "适用（仅诊断用途）：数字由绑核与负载决定，不作达标判定。",
-            "verdict": "不是验收档：CPU 5.3–5.4% 高于 notify 的 2% 预算，且在所有配置下不如 phase（docs/31 §5.5）。"
+            "verdict": "不是验收档：CPU 5.3–5.4% 高于 notify 的 2% 预算，且在所有配置下不如 phase（docs/20 §5.5）。"
           },
           "criteria": [
             {
@@ -913,9 +913,9 @@
             "modality": "hybrid（先自旋 budget，再 futex/sem 睡）",
             "samples": ">= 20000"
           },
-          "source": "docs/31-latency-criteria.md §5.5 / §10.4",
+          "source": "docs/20-latency-criteria.md §5.5 / §10.4",
           "note": "诊断档：不是验收档。实测 CPU 5.3–5.4%（高于 02-N 的 2% 预算），且在所有配置下不如 phase；只用于回答『先旋后睡值不值』。p99.9 <= 500 µs 与 CPU <= 10% 是『它退化回 notify 后不应比 notify 更差』的上界，不构成验收。",
-          "basis": "诊断档（不作验收）：x86 p99 13.85–18.19 µs、ARM 5 轮中位 197.966 µs；50 µs 是『退化回 notify 后不应比 02-N 更差』的上界（docs/31 §5.5 / §10.4）。"
+          "basis": "诊断档（不作验收）：x86 p99 13.85–18.19 µs、ARM 5 轮中位 197.966 µs；50 µs 是『退化回 notify 后不应比 02-N 更差』的上界（docs/20 §5.5 / §10.4）。"
         }
       },
       "platform_note": "目标与判据按 x86_64 定义；aarch64（RK3588 / Jetson）的实测只作跨平台对照，arch 偏差记 blocking，不改变本条目标，也不构成 ARM 的承诺。",
@@ -967,7 +967,7 @@
           "loan-rt-isolated"
         ],
         "summary": "三个路径档各自带 p99 判据：零拷贝交付（loan-spin 3 µs）、10 Hz 唤醒（loan-notify 500 µs）、Publish 的 1 MiB memcpy（publish-copy 150 µs，advisory）。顶层 15 µs 只属于 E2 档（loan-rt-isolated），从未在自身条件下测过，provisional。",
-        "why_split": "docs/48 §2 的算术：1 MiB 拷贝的物理下限是 40.4 µs（热）/ 48.5 µs（本机 10 Hz），15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MB 的实现都不可能达到。把 15 µs 同时挂在三条路径上，等于让『拷贝路径』永远 FAIL、让『notify 路径』永远 FAIL，而两者都不是中间件可以优化的对象。"
+        "why_split": "docs/27 §2 的算术：1 MiB 拷贝的物理下限是 40.4 µs（热）/ 48.5 µs（本机 10 Hz），15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MB 的实现都不可能达到。把 15 µs 同时挂在三条路径上，等于让『拷贝路径』永远 FAIL、让『notify 路径』永远 FAIL，而两者都不是中间件可以优化的对象。"
       },
       "target_role": "顶层 target=15 µs 仅指 loan-rt-isolated（E2 隔离核 + RT）档；其余路径按 variants 判定。",
       "variants": {
@@ -991,7 +991,7 @@
               "direction": "lower_is_better"
             }
           ],
-          "basis": "实测：10 Hz 5 轮 p99 中位 0.566（0.55–0.61；r0 的 14.53 是 1 ms CFS 抢占）、1 kHz 0.353，与 64 B 的 0.52 同量级 → L_vis 与 payload 无关。3 µs = 约 5× 实测上限，并与 M-LAT-02#spin 同口径（docs/48-lat-1mb.md §5.1 / §6.3 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-spin-10hz-5r）",
+          "basis": "实测：10 Hz 5 轮 p99 中位 0.566（0.55–0.61；r0 的 14.53 是 1 ms CFS 抢占）、1 kHz 0.353，与 64 B 的 0.52 同量级 → L_vis 与 payload 无关。3 µs = 约 5× 实测上限，并与 M-LAT-02#spin 同口径（docs/27-lat-1mb.md §5.1 / §6.3 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-spin-10hz-5r）",
           "conditions": {
             "arch": "x86_64",
             "cpu": "发布者与读者各独占一核（pin；隔离档还要求 isolcpus/nohz_full）",
@@ -1002,8 +1002,8 @@
             "modality": "spin（Loan 零拷贝：LoanSlot 写槽位 → Commit；读者轮询 latest_seq）",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §5.1 / §6.3 / §7",
-          "note": "本档只判『零拷贝交付的 L_vis』：payload 字节不进这条路径，1 MB 与 64 B 的差别只是首字节落在哪条 cache line（docs/48 §6.3）。必须声明独占核——读者核上多一个忙线程，自旋的 p99 会退化成 CFS 时间片（docs/31 §5.6a）。CPU 上界 100% = 一个整核。"
+          "source": "docs/27-lat-1mb.md §5.1 / §6.3 / §7",
+          "note": "本档只判『零拷贝交付的 L_vis』：payload 字节不进这条路径，1 MB 与 64 B 的差别只是首字节落在哪条 cache line（docs/27 §6.3）。必须声明独占核——读者核上多一个忙线程，自旋的 p99 会退化成 CFS 时间片（docs/20 §5.6a）。CPU 上界 100% = 一个整核。"
         },
         "loan-notify": {
           "name": "跨进程 1 MB · Loan 零拷贝 + 通知唤醒（10 Hz 深睡）",
@@ -1025,7 +1025,7 @@
               "direction": "lower_is_better"
             }
           ],
-          "basis": "实测：5 轮 p99 231.06 / 233.56 / 235.74 / 236.60 / 244.75（中位 235.74，极差 1.06×），p50 79.59，CPU 0.24%。10 Hz 下读者睡 100 ms、vCPU 已 halt，唤醒要走『宿主把 vCPU 调度回来』，231–245 µs 就是本机地板。500 µs = 2× 实测中位，留一倍余量给负载；docs/31 §5.2 的『睡越久越贵』（100 µs 间隔 3.83 / 1 ms 33 / 10 ms 193）说明 1 kHz 的 02-N 50 µs 不能套到 10 Hz。（docs/48-lat-1mb.md §5.1 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-notify-10hz-5r）",
+          "basis": "实测：5 轮 p99 231.06 / 233.56 / 235.74 / 236.60 / 244.75（中位 235.74，极差 1.06×），p50 79.59，CPU 0.24%。10 Hz 下读者睡 100 ms、vCPU 已 halt，唤醒要走『宿主把 vCPU 调度回来』，231–245 µs 就是本机地板。500 µs = 2× 实测中位，留一倍余量给负载；docs/20 §5.2 的『睡越久越贵』（100 µs 间隔 3.83 / 1 ms 33 / 10 ms 193）说明 1 kHz 的 02-N 50 µs 不能套到 10 Hz。（docs/27-lat-1mb.md §5.1 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-notify-10hz-5r）",
           "conditions": {
             "arch": "x86_64",
             "cpu": "共享机；发布者与读者各绑一核（绑核 vs 不绑核不得混算）",
@@ -1036,8 +1036,8 @@
             "modality": "notify（sem_wait/sem_post；读者睡 100 ms 后醒）",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §5.1 / §7；docs/31-latency-criteria.md §5.2",
-          "note": "本档的 500 µs 与 1 MB 无关：64 B 在 10 ms 间隔下同样是 193 µs（docs/31 §5.2）。p99.9 不作门限（2500 样本只有 2.5 个点），但每轮那次 ~421 ms 的宿主 stall 必须随数字报告。"
+          "source": "docs/27-lat-1mb.md §5.1 / §7；docs/20-latency-criteria.md §5.2",
+          "note": "本档的 500 µs 与 1 MB 无关：64 B 在 10 ms 间隔下同样是 193 µs（docs/20 §5.2）。p99.9 不作门限（2500 样本只有 2.5 个点），但每轮那次 ~421 ms 的宿主 stall 必须随数字报告。"
         },
         "publish-copy": {
           "name": "跨进程 1 MB · Publish 拷贝路径（memcpy 在调用内）",
@@ -1059,7 +1059,7 @@
               "direction": "lower_is_better"
             }
           ],
-          "basis": "物理下限 + 实测：单次 1 MiB memcpy 实测 40.4 µs（热，25.9 GB/s）/ 48.5 µs（本机 10 Hz，读者并发拷贝有带宽争用）；Publish+spin 5 轮 p99 75.91–77.66（中位 76.62，p50 48.49）。150 µs ≈ 2× 实测、3× 物理下限，只用来回答『拷贝路径该不该进 SLA』——它量的是内存带宽，不是中间件。（docs/48-lat-1mb.md §2.1 / §5.1 / §5.2 / §7；metrics/measured.json#M-LAT-03/x86-publish-queue-spin-10hz-5r）",
+          "basis": "物理下限 + 实测：单次 1 MiB memcpy 实测 40.4 µs（热，25.9 GB/s）/ 48.5 µs（本机 10 Hz，读者并发拷贝有带宽争用）；Publish+spin 5 轮 p99 75.91–77.66（中位 76.62，p50 48.49）。150 µs ≈ 2× 实测、3× 物理下限，只用来回答『拷贝路径该不该进 SLA』——它量的是内存带宽，不是中间件。（docs/27-lat-1mb.md §2.1 / §5.1 / §5.2 / §7；metrics/measured.json#M-LAT-03/x86-publish-queue-spin-10hz-5r）",
           "conditions": {
             "arch": "x86_64",
             "cpu": "发布者与读者各一核；读者模态必须随数字报告（spin / notify）",
@@ -1070,7 +1070,7 @@
             "modality": "publish（Publish(buf, 1 MiB) 内部 memcpy，发生在返回之前）",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §2.1 / §5.2 / §7",
+          "source": "docs/27-lat-1mb.md §2.1 / §5.2 / §7",
           "note": "advisory、不进 SLA：本档存在的意义是证明『拷贝路径的 15 µs 物理不可能』，以及给出拷贝的价钱。读者用 notify 时唤醒地板会叠加（实测 315.16 µs，load1 9.6–12.7 的主批），这时超 150 µs 不是拷贝变慢，而是把两笔账算在了一起——引用时必须说明是哪一笔。"
         },
         "loan-rt-isolated": {
@@ -1092,7 +1092,7 @@
             "SCHED_FIFO",
             "mlockall"
           ],
-          "basis": "无实测：沿用 catalog 原始声明。已知的只有 shared-vm 的三条路径（0.57 / 235.74 / 76.62 µs）；E2 上能拿掉的是 halt 退出（10–35 µs）与 slack（0–50 µs）两项，剩下的 2–8 µs 才是裸机地板，但那是估计不是实测（docs/31-latency-criteria.md §5.8 / §10.1；docs/48-lat-1mb.md §10.1）。",
+          "basis": "无实测：沿用 catalog 原始声明。已知的只有 shared-vm 的三条路径（0.57 / 235.74 / 76.62 µs）；E2 上能拿掉的是 halt 退出（10–35 µs）与 slack（0–50 µs）两项，剩下的 2–8 µs 才是裸机地板，但那是估计不是实测（docs/20-latency-criteria.md §5.8 / §10.1；docs/27-lat-1mb.md §10.1）。",
           "criteria": [
             {
               "stat": "p99",
@@ -1111,7 +1111,7 @@
             "modality": "notify + Loan 零拷贝（读者阻塞唤醒）",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §7（E2 档）；docs/31-latency-criteria.md §10.1",
+          "source": "docs/27-lat-1mb.md §7（E2 档）；docs/20-latency-criteria.md §10.1",
           "note": "与 M-LAT-02#notify-rt-isolated 是同一笔债：条件在本机全部拿不到。本档的存在是为了让『15 µs 从未被验证』这件事在 catalog 里显式可见，而不是悄悄消失。"
         }
       },
@@ -1127,9 +1127,9 @@
           "publish-copy": 150,
           "loan-rt-isolated": 15
         },
-        "why": "三条路径的实测 p99 是 0.57 / 235.74 / 76.62 µs（差 134×），一个 15 µs 无法同时描述；且 15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MiB 的实现都不可能达到（docs/48 §2.1）。",
+        "why": "三条路径的实测 p99 是 0.57 / 235.74 / 76.62 µs（差 134×），一个 15 µs 无法同时描述；且 15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MiB 的实现都不可能达到（docs/27 §2.1）。",
         "effect": "loan-spin 3 条记录、loan-notify 1 条、publish-copy（spin）1 条由 FAIL 变 PASS；publish-copy（notify，load1 9.6–12.7 主批 315.16）仍 FAIL；loan-rt-isolated 仍 UNMEASURED 且 provisional。",
-        "evidence": "docs/48-lat-1mb.md §2.1 / §5.1 / §5.2 / §6 / §7；docs/31-latency-criteria.md §11"
+        "evidence": "docs/27-lat-1mb.md §2.1 / §5.1 / §5.2 / §6 / §7；docs/20-latency-criteria.md §11"
       }
     },
     {
@@ -1161,14 +1161,14 @@
       "notes": "不写进 SLA，仅用于说明 L_vis 与 L_full 的差异。100 µs 是『零拷贝写 + 读侧一次搬移』的界；Publish 路径在交付区间里搬两次 1 MB（写侧 memcpy 48.5 + 读侧 ~95），必然超过 100 µs——该记录保留 FAIL，用来量化『把拷贝留在路径里』的价钱，而不是当成回归。",
       "duration_s_est": 600,
       "stats_note": "6000 样本下 p99.9 无统计意义，只报 p99 与 max。",
-      "basis": "1 MiB 单次拷贝的物理下限：40.4 µs（热缓存，25.9 GB/s）/ 48.5 µs（本机 10 Hz）；L_full 至少是读一遍（loan 原地读 88.18、拷出 73.38），Publish 路径要搬两次（143.47）。100 µs ≈ 2× 单次拷贝下限，且 ≈ 实测 loan+拷出中位的 1.36×；旧值 40 µs 低于单次拷贝的下限本身，任何实现都不可能达到（docs/48-lat-1mb.md §2.1 / §5.3 / §7）。",
+      "basis": "1 MiB 单次拷贝的物理下限：40.4 µs（热缓存，25.9 GB/s）/ 48.5 µs（本机 10 Hz）；L_full 至少是读一遍（loan 原地读 88.18、拷出 73.38），Publish 路径要搬两次（143.47）。100 µs ≈ 2× 单次拷贝下限，且 ≈ 实测 loan+拷出中位的 1.36×；旧值 40 µs 低于单次拷贝的下限本身，任何实现都不可能达到（docs/27-lat-1mb.md §2.1 / §5.3 / §7）。",
       "revision": {
         "date": "2026-12-16",
         "from": 40,
         "to": 100,
         "why": "40 µs 低于单次 1 MiB 拷贝的实测物理下限（40.4 µs 热 / 48.5 µs 本机），是『判据本身不可能』，不是实现不达标。",
         "effect": "loan+拷出 73.382 µs 与 loan+原地读 88.183 µs 由 FAIL 变 PASS；publish（两次搬移）143.467 µs 仍 FAIL——那是路径代价，不是回归，见 notes。",
-        "evidence": "docs/48-lat-1mb.md §2.1 / §5.3 / §7；metrics/measured.json#M-LAT-04/*"
+        "evidence": "docs/27-lat-1mb.md §2.1 / §5.3 / §7；metrics/measured.json#M-LAT-04/*"
       }
     },
     {
@@ -1300,7 +1300,7 @@
       "notes": "与 M-LAT-03 成对报告。115 µs 的旧值按『15 µs L_vis + 100 µs 校验（10 GB/s 保守值）』推导，而 15 µs 只在零拷贝 + 自旋 + 独占核下成立：notify 读者睡过 100 ms 后 1 MiB 已离开 cache，校验前要先从生产者核拉回来（~4.7 GB/s），115 µs 在该路径上与 CRC 实现无关地不可能。P7（CRC-64）不适用于 1 MB 级载荷，见 04 §2.4.5。",
       "duration_s_est": 600,
       "stats_note": "p99 在 2500 样本（5 轮 × 500）上可用；p99.9 不作门限——notify 档每轮一次 ~421 ms 的宿主 stall 落在 p99.9，只作观测。查表 CRC（0.44 GB/s）的 2570 / 4677.89 µs 不得再当验收数字引用。",
-      "basis": "spin 档组成：L_vis 0.41 + 1 MiB CRC-32C@25.26 GB/s 41.5 + 16 帧原地封帧/borrow 开销；实测 5 轮 p99 中位 69.08（66.06–128.35），100 µs 是本机物理组成（≈94 µs）的整数化。notify 档的 600 µs 来自另一套组成（唤醒 61.39 + 冷读校验 221.67，p50 283.06；实测 p99 475.94）。（docs/48-lat-1mb.md §5.4 / §5.5 / §7）",
+      "basis": "spin 档组成：L_vis 0.41 + 1 MiB CRC-32C@25.26 GB/s 41.5 + 16 帧原地封帧/borrow 开销；实测 5 轮 p99 中位 69.08（66.06–128.35），100 µs 是本机物理组成（≈94 µs）的整数化。notify 档的 600 µs 来自另一套组成（唤醒 61.39 + 冷读校验 221.67，p50 283.06；实测 p99 475.94）。（docs/27-lat-1mb.md §5.4 / §5.5 / §7）",
       "variants": {
         "loan-spin": {
           "name": "跨进程 1 MB · Loan + 自旋读者 + 原地 CRC-32C",
@@ -1322,7 +1322,7 @@
               "direction": "lower_is_better"
             }
           ],
-          "basis": "实测 5 轮 p99 66.06 / 68.65 / 69.08 / 74.50 / 128.35（中位 69.08），p50 59.56；组成 = L_vis 0.41 + CRC 41.5（25.26 GB/s 硬件 4 路）+ 16 帧原地封帧/校验。100 µs ≈ CRC 41.5 + 1 MiB 读 @20 GB/s 的 52 µs + L_vis ≈ 94 µs，是物理组成的整数化上界，对实测中位有 1.45× 余量（docs/48-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/x86-loan-spin-default-10hz-5r）",
+          "basis": "实测 5 轮 p99 66.06 / 68.65 / 69.08 / 74.50 / 128.35（中位 69.08），p50 59.56；组成 = L_vis 0.41 + CRC 41.5（25.26 GB/s 硬件 4 路）+ 16 帧原地封帧/校验。100 µs ≈ CRC 41.5 + 1 MiB 读 @20 GB/s 的 52 µs + L_vis ≈ 94 µs，是物理组成的整数化上界，对实测中位有 1.45× 余量（docs/27-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/x86-loan-spin-default-10hz-5r）",
           "conditions": {
             "arch": "x86_64",
             "cpu": "发布者与读者各独占一核；SSE4.2 / ARMv8 CRC 指令可用",
@@ -1333,7 +1333,7 @@
             "modality": "spin + 16 × 64 KiB 原地封帧（SealAllInPlace）与原地校验",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §5.4 / §5.5 / §7",
+          "source": "docs/27-lat-1mb.md §5.4 / §5.5 / §7",
           "note": "CRC 实现是判据的一部分：单链 SSE4.2 只有 9.4–10.7 GB/s（1 MiB 98–112 µs），加上 L_vis 就压线；必须多路交错（4 路 31.88 GB/s）或走默认的自动硬件路径。slice-by-8 回退（~2 GB/s → 500 µs）与查表（0.44 GB/s）都不达标。"
         },
         "loan-notify": {
@@ -1356,7 +1356,7 @@
               "direction": "lower_is_better"
             }
           ],
-          "basis": "实测 5 轮 p99 452.57 / 459.41 / 475.94 / 477.74 / 496.22（中位 475.94，p50 283.06），CPU 0.24%。p50 分解 = 10 Hz 唤醒 61.39 + 冷读/校验 221.67；600 µs ≈ 03-N 唤醒地板 235.74 + 硬件 CRC 41.5 + 冷读 1 MiB（~223）≈ 500 的 1.2× 余量，对实测中位 475.94 有 1.26× 余量。（docs/48-lat-1mb.md §5.4 / §7；metrics/measured.json#M-LAT-08/x86-loan-notify-default-10hz-5r）",
+          "basis": "实测 5 轮 p99 452.57 / 459.41 / 475.94 / 477.74 / 496.22（中位 475.94，p50 283.06），CPU 0.24%。p50 分解 = 10 Hz 唤醒 61.39 + 冷读/校验 221.67；600 µs ≈ 03-N 唤醒地板 235.74 + 硬件 CRC 41.5 + 冷读 1 MiB（~223）≈ 500 的 1.2× 余量，对实测中位 475.94 有 1.26× 余量。（docs/27-lat-1mb.md §5.4 / §7；metrics/measured.json#M-LAT-08/x86-loan-notify-default-10hz-5r）",
           "conditions": {
             "arch": "x86_64",
             "cpu": "共享机；发布者与读者各绑一核",
@@ -1367,7 +1367,7 @@
             "modality": "notify（sem_wait/sem_post）+ 原地校验，读者睡 100 ms 后冷读 1 MiB",
             "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
           },
-          "source": "docs/48-lat-1mb.md §5.4 / §7",
+          "source": "docs/27-lat-1mb.md §5.4 / §7",
           "note": "本档的 600 µs 不是『CRC 慢』：同样的校验在 spin 档只要 59.56 µs。差的是『睡过 100 ms 后 cache 已经凉了』——冷读 1 MiB 只有 ~4.7 GB/s。用 notify 读者时，长睡 + 冷读是这条路径的物理组成，改 CRC 实现动不了它。"
         }
       },
@@ -1382,7 +1382,7 @@
         },
         "why": "115 µs 是按『15 µs L_vis + 100 µs 校验（10 GB/s）』推导的模型值，而 15 µs 只在零拷贝 + 自旋 + 独占核下成立；notify 路径睡过 100 ms 后 1 MiB 离开 cache，冷读只有 ~4.7 GB/s，115 µs 与该路径的 CRC 实现无关地不可能。改为按读者模态分档并由实测反推。",
         "effect": "spin 69.08 → PASS（100）；notify 475.94 由 FAIL 变 PASS（600）；两者都是 as-measured（shared-vm、无 RT、2500 样本）。",
-        "evidence": "docs/48-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/*"
+        "evidence": "docs/27-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/*"
       }
     },
     {
@@ -1421,10 +1421,10 @@
         "observed": "同一测量路径（自旋、wake = lat - producer_block）3 次 run 的 p99 为 0.36–0.41 µs（0/3 过 0.3）；p50 0.25–0.35 µs。",
         "problem": "0.3 µs 比本机单次 clock_gettime（约 64–68 ns 调用开销）+ 跨核 cache-line 传递还小，是按裸机 TSC 定出来的目标。",
         "proposal": "改为分位数口径：p50 ≤ 0.35 µs、p99 ≤ 0.5 µs；eventfd 路径单独补测（本次只测了 futex/sem）。",
-        "evidence": "docs/31-latency-criteria.md §7 #6、§8；docs/19-test-matrix.md §6.3.5",
+        "evidence": "docs/20-latency-criteria.md §7 #6、§8；docs/14-test-matrix.md §6.3.5",
         "status": "signed-2026-12-16：目标已按 proposal 落地到 catalog（p50 ≤ 0.35 / p99 ≤ 0.5）。eventfd 路径仍未测。"
       },
-      "basis": "实测同一测量路径（自旋、wake = lat - producer_block）3 次 run：p50 0.25–0.35、p99 0.36–0.41 µs。旧值 0.3 µs（p99）小于本机单次 clock_gettime（约 64–68 ns 调用开销）+ 跨核 cache-line 传递之和，0/3 达标，属『判据本身按裸机 TSC 定的』。p50 ≤ 0.35 = 实测 p50 上界；p99 ≤ 0.5 = 实测 p99 上界 0.41 的 1.2× 余量。（docs/31-latency-criteria.md §7 #6 / §8；docs/19-test-matrix.md §6.3.5；metrics/measured.json#M-LAT-09/x86-spin-wake）",
+      "basis": "实测同一测量路径（自旋、wake = lat - producer_block）3 次 run：p50 0.25–0.35、p99 0.36–0.41 µs。旧值 0.3 µs（p99）小于本机单次 clock_gettime（约 64–68 ns 调用开销）+ 跨核 cache-line 传递之和，0/3 达标，属『判据本身按裸机 TSC 定的』。p50 ≤ 0.35 = 实测 p50 上界；p99 ≤ 0.5 = 实测 p99 上界 0.41 的 1.2× 余量。（docs/20-latency-criteria.md §7 #6 / §8；docs/14-test-matrix.md §6.3.5；metrics/measured.json#M-LAT-09/x86-spin-wake）",
       "criteria": [
         {
           "stat": "p50",
@@ -1448,9 +1448,9 @@
           "p50": 0.35,
           "p99": 0.5
         },
-        "why": "0.3 µs（p99）小于本机单次 clock_gettime + 跨核 cache-line 传递，实测 0.36–0.41 从未达标；改为分位数口径（docs/31 §7 #6 的建议），p50 抓中位、p99 抓尾部。",
+        "why": "0.3 µs（p99）小于本机单次 clock_gettime + 跨核 cache-line 传递，实测 0.36–0.41 从未达标；改为分位数口径（docs/20 §7 #6 的建议），p50 抓中位、p99 抓尾部。",
         "effect": "记录 M-LAT-09/x86-spin-wake（p99 0.36、p50 上界 0.35）由 FAIL 变 PASS；仍带 blocking 条件偏差（shared-vm、无 RT、20000 样本）。",
-        "evidence": "docs/31-latency-criteria.md §7 #6 / §8；docs/19-test-matrix.md §6.3.5"
+        "evidence": "docs/20-latency-criteria.md §7 #6 / §8；docs/14-test-matrix.md §6.3.5"
       }
     },
     {

@@ -220,7 +220,7 @@ ERROR E_MANY_UNSUPPORTED: 通道 "shared" 声明了 many=true，但多发布者�
 ```
 
 它以前是"校验放行条"（`Validate` 静默接受、导出照做），2026-12-16 起改成 error
-级拒绝，见 [68 §6](../docs/68-merger.md)。
+级拒绝，见 [44 §6](../docs/44-merger.md)。
 
 只有 warning 时仍会导出（退出码 0），warning 只走 stderr，不会污染 DOT /
 Mermaid 的 stdout。配置语法错误则打印 `path:line:column: error: ...` 并返回 1。

@@ -1,6 +1,6 @@
 // include/keel/rtps.h 的验收：RTPS Header + DATA 子消息 + 封装头。
 //
-// 规格与决策见 docs/76-rtps.md。覆盖：
+// 规格与决策见 docs/49-rtps.md。覆盖：
 //   1. 常量与结构体尺寸：Header 必须正好 20 B
 //   2. Header 逐字节：magic / version 2.3 / vendorId / guidPrefix
 //   3. 整帧黄金字节（LE）：id / flags / octetsToNextHeader / extraFlags /

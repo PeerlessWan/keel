@@ -240,7 +240,7 @@ void PrintUsage(std::FILE* out) {
         "  -> 起调度线程 -> 跑 N 秒或等 Ctrl-C -> 停（等当前拍跑完）-> 报告\n"
         "\n"
         "必填:\n"
-        "  --config <file>            部署图（YAML 子集，见 docs/40-yaml.md）\n"
+        "  --config <file>            部署图（YAML 子集，见 docs/23-yaml.md）\n"
         "\n"
         "选择:\n"
         "  --profile <name>           用 profiles 块里的那一套覆盖（默认为基础图）\n"

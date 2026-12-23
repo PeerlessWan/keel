@@ -239,7 +239,7 @@ const Seed kSeeds[] = {
     {"a: [1, 2\n", false},               // 行内列表没闭合
     {"a: \"unterminated\n", false},      // 字符串没闭合
     // 27. 行内列表嵌套超过 32 层：`ParseSequence` 对 `- -` 曾原样传 depth，
-    // 32 760 层会栈溢出（docs/57 §2.3）。40 层足以越过上限，作为确定性回归锚点。
+    // 32 760 层会栈溢出（docs/30 §2.3）。40 层足以越过上限，作为确定性回归锚点。
     {"- - - - - - - - - - - - - - - - - - - - "
      "- - - - - - - - - - - - - - - - - - - - "
      "x\n",
@@ -619,7 +619,7 @@ void ApplyTextOp(fuzz::Rng& rng, TextOp op, std::string* text, YamlState* state)
             //
             // 这里的输入长度是 O(levels²)：32768 层、每层再多 2/4 个空格，总共要
             // 构造 1–2 GB 的文本，单次迭代就要数秒（实测 2000 次迭代 163 s，
-            // docs/57 §2.4）。深度上限只有 32 层，超过 512 层对"验证 kMaxDepth"
+            // docs/30 §2.4）。深度上限只有 32 层，超过 512 层对"验证 kMaxDepth"
             // 没有新增覆盖，却把 ctest 拖成小时级；4 MiB 整文件上限由 kHugeInput
             // 单独覆盖，单行 64 KiB 上限由 kDeepDashNest / kLongLine 覆盖。
             const size_t levels = std::min<size_t>(DeepNestLevels(rng), 512);
@@ -782,7 +782,7 @@ void CheckParseResult(const ParseResult& parsed, size_t lines, YamlState* state)
 /// depth 是**容器层数**（映射 / 列表），标量与空值不增加层数：kMaxDepth 约束的
 /// 是块嵌套层数，32 层容器的最后一个键可以挂一个 null / 标量叶子，节点路径因此
 /// 最多 33 个节点。早先把叶子也算一层，会把解析器合法的 "32 层容器 + null 叶子"
-/// 误报成超限（见 docs/57 §2.2）。
+/// 误报成超限（见 docs/30 §2.2）。
 void CheckNode(const Node& node, size_t depth, size_t lines, YamlState* state) {
     FUZZ_CHECK(depth <= kDepthLimit);
     if (depth > kDepthLimit) {
@@ -1043,7 +1043,7 @@ bool SelfCheck() {
         const ParseResult parsed = Parse(kSeeds[index].text);
         if (parsed.ok != kSeeds[index].expect_ok) {
             // 带上字节数：种子含 NUL 时，"5 字节"和"7 字节"是两种完全不同的输入，
-            // 只打印种子下标会让人误判成解析器行为变化（见 docs/57 §2）。
+            // 只打印种子下标会让人误判成解析器行为变化（见 docs/30 §2）。
             std::fprintf(stderr,
                          "fuzzer 自检失败：种子 %zu（%zu 字节）期望 ok=%d，实际 ok=%d\n错误：\n%s",
                          index, kSeeds[index].text.size(), kSeeds[index].expect_ok ? 1 : 0,

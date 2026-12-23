@@ -1,6 +1,6 @@
 // service_graph_test.cc —— 服务调用进依赖图（同步边）的回归测试。
 //
-// 背景（docs/28-graph.md §3.4、docs/56-service-spec.md §4）：
+// 背景（docs/18-graph.md §3.4、docs/33-service-spec.md §4）：
 //   `ctx.Call()` 在调用方的 Step 里**同步阻塞**到服务端应答。所以
 //   `client --service--> server` 是一条比通道边更强的依赖：
 //     - 方向是 **server -> client**（服务端必须先完成本拍的 Step）；

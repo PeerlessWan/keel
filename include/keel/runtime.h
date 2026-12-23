@@ -2151,7 +2151,7 @@ inline bool LoadPlugin(const std::string& path, ComponentRegistry* registry, std
     // glibc 的 dlopen 对同一个文件（同一 inode，哪怕路径写法不同）返回同一个句柄，
     // 所以"第二次加载"能在这里认出来，并在**调用插件代码之前**拒绝。认不出来的话，
     // 第二次 keel_runtime_register 会逐个别名撞上同名检查：一个组件都没加，返回
-    // 值和 error 却说成功——那正是 docs/73 §5.3 记录的那条静默失败。
+    // 值和 error 却说成功——那正是 docs/47 §5.3 记录的那条静默失败。
     //
     // 判据是"句柄 + 注册表地址 + 它上次注册的名字**都还在**"这三条同时成立。
     // 只看地址不够：注册表可以建在栈上，销毁后新注册表会复用到同一个地址（测试里
@@ -2365,7 +2365,7 @@ inline Problem Runtime::Assemble(const RuntimeConfig& config, std::unique_ptr<Ru
     // ---- 2. Build Context（按启动顺序，带重试） ------------------------------
     // 严格模式：访问清单 = 本进程组件在图上声明的输入/输出（通用组件按图上的名字
     // 访问，所以图就是清单）。它能发现"同一组件把一条通道既声明成输入又声明成输出"
-    // 这类图自相矛盾；把通道名写死在代码里的生产组件应自己提供清单（见 docs/61 §4）。
+    // 这类图自相矛盾；把通道名写死在代码里的生产组件应自己提供清单（见 docs/37 §4）。
     std::vector<PortAccess> accesses;
     {
         std::set<std::string> seen;

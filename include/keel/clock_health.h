@@ -1,8 +1,8 @@
 // Keel 时钟健康度：把 pal::ClockMonitor 的结论接进健康体系与降级链。
 //
-// 规格与缺陷来源：docs/52-fault-matrix.md 的 F08（缺陷 D-F08-1：ClockMonitor 能
+// 规格与缺陷来源：docs/29-fault-matrix.md 的 F08（缺陷 D-F08-1：ClockMonitor 能
 // 检测墙钟跳变与单调钟停摆，但产品代码里没有任何消费者）。设计说明、阈值依据与
-// F08 复现证据见 docs/63-clock-health.md。
+// F08 复现证据见 docs/39-clock-health.md。
 //
 // 这一层解决三件 ClockMonitor 本身不解决的问题：
 //
@@ -28,7 +28,7 @@
 //   kJumped    墙钟被拨（NTP 步进、手动改表、VM resume）= 只有用绝对时间戳的
 //              组件受影响；时间戳要隔离/重锚，系统级通常降级即可。
 //
-// 消费者怎么分工（详见 docs/63 §5）：
+// 消费者怎么分工（详见 docs/39 §5）：
 //   - Supervisor 是系统级执行器：监控线程每个周期调用 ReportTo(sup)，把
 //     "clock" 触发源（以及可选的 "clock.monotonic"）交给降级链。
 //   - 用绝对时间的组件（E2E 时间戳、融合对齐、按墙钟去重/超时）必须在数据面

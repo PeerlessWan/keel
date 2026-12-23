@@ -105,7 +105,7 @@
 // union、enum、XCDR2 的 DHEADER / EMHEADER、key-only 序列化、TypeObject 一致性
 // 校验都不在 TypeDesc 能表达的范围内。这些不是"以后顺手加"的细节：它们会改变
 // 长度计算与跳过未知字段的规则，需要先扩展类型模型（或直接使用 DDS 厂商的
-// 动态类型 / 代码生成）。详见 docs/32-cdr.md §11。
+// 动态类型 / 代码生成）。详见 docs/21-cdr.md §11。
 
 #pragma once
 

@@ -38,7 +38,7 @@
 //
 // SCHED_FIFO 与 SCHED_RR 的差别只有时间片：RR 每 sched_rr_timeslice_ms（默认
 // 100 ms）在**同优先级**线程之间轮转，FIFO 不轮转。对 1 kHz 周期环（每毫秒
-// 主动睡眠）这个差别几乎不出现；具体建议见 docs/66-sched-attrs.md §3。
+// 主动睡眠）这个差别几乎不出现；具体建议见 docs/42-sched-attrs.md §3。
 // 选哪个由 RtConfig::policy 决定，默认 FIFO 是历史行为（旧调用方只填 priority）。
 //
 // =====================================================================

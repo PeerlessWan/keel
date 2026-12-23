@@ -3,7 +3,7 @@
 """从 include/keel 下的头文件生成 Markdown API 参考。
 
 用法:
-    python tools/gen_api_docs.py --include include/keel --out docs/23-api-reference.md
+    python tools/gen_api_docs.py --include include/keel --out docs/15-api-reference.md
 
 设计约束:
 - 不依赖 libclang: 先用一个小扫描器把注释 / 字符串 / 预处理指令掩码，再用
@@ -1831,7 +1831,7 @@ class DocWriter:
         )
         self.lines.append(">")
         self.lines.append(
-            "> 生成命令：`python tools/gen_api_docs.py --include include/keel --out docs/23-api-reference.md`"
+            "> 生成命令：`python tools/gen_api_docs.py --include include/keel --out docs/15-api-reference.md`"
         )
         self.lines.append("")
         self.lines.append('<a id="overview"></a>')
@@ -2398,7 +2398,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--include", default="include/keel", help="头文件目录（默认 include/keel）")
     parser.add_argument(
-        "--out", default="docs/23-api-reference.md", help="输出 Markdown 路径"
+        "--out", default="docs/15-api-reference.md", help="输出 Markdown 路径"
     )
     parser.add_argument(
         "--root", default=".", help="用于展示相对路径的仓库根目录（默认当前目录）"

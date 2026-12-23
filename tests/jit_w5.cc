@@ -5,7 +5,7 @@
 // 替代它：负载对固定节拍的影响不在 hrtimer 本身，而在"被抢走之后多久回来"。
 //
 // W5 的负载构成（catalog 的 W5 = "1 kHz RT control loop + 4 background stress workers"，
-// docs/19 只给了 W5 的用途、没给内部拓扑，这里把两处合起来定义）：
+// docs/14 只给了 W5 的用途、没给内部拓扑，这里把两处合起来定义）：
 //
 //   sensor    100 Hz --[scan    kQueue 64]--> perception 50 Hz
 //   perception 50 Hz --[objects kQueue 16]--> control    100 Hz
@@ -50,7 +50,7 @@
 //     并 exit 0——这是"测量前提不成立"，不是"通过"；
 //   * `--inject-delay-us 100` 是判据的阳性对照：只在加载档、每 32 拍在记录时刻
 //     之前忙等 100 µs，模拟"负载下控制环唤醒晚 100 µs"的真回归，用来证明判据
-//     会报红（见 docs/57 §3）。
+//     会报红（见 docs/30 §3）。
 //
 // 档位写法 `忙线程数/内存线程数/scope`：
 //   iso —— 忙线程钉在**非保留核**上（模拟 catalog 的"隔离核 + 4 个 stress-ng
@@ -60,7 +60,7 @@
 //
 // 输出：每轮一段人读表格 + 一行 `ROUND {...}` JSON；每档结束一行 `LEVEL {...}`
 // JSON（多轮样本合并后重算分位数，不是对各轮分位数取平均）。这两个前缀是给
-// tools/ 和 docs/49-jit-w5.md 抄数用的，别手工改。
+// tools/ 和 docs/20-latency-criteria.md 抄数用的，别手工改。
 //
 // 退出码：0 = 测量模式每档样本都够 / 门禁通过或明确 skip；
 //         1 = 门禁判红或测量模式有档位样本不足/启动失败；2 = 参数错。
@@ -159,7 +159,7 @@ constexpr double kYardstickUs = 100.0;
 // ---- 门禁（--gate）的判据参数 ---------------------------------------------
 //
 // 共享 CI 上"绝对 p99 <= 100 µs"必然红：同一份代码在 load 15 / 整机 busy 99.6%
-// 的机器上空载 p99 可以从 0.5 µs 跳到 49 µs（见 docs/57 §3 的实测表）。所以门禁
+// 的机器上空载 p99 可以从 0.5 µs 跳到 49 µs（见 docs/30 §3 的实测表）。所以门禁
 // 只看"加载档相对同一个进程刚测出的空载基线放大了多少"，并用两道前提把不可判的
 // 环境挡在门外：
 //   1. 空载基线 p99 中位数 > kGateBaselineUsableUs：100 µs 的回归淹没在噪声里；
@@ -173,7 +173,7 @@ constexpr size_t kGateInjectPeriod = 32;  // 阳性对照：每 32 拍注入一�
 // 空载 p95 超过 25 µs（2.5% 周期）时，"100 µs 回归"最多把 p95 推到 ~125 µs，
 // 落在 3 倍判据的噪声带里，测不准。共享机上这不是"环坏了"的证据：实测外部
 // busy 45% 时，一个 20 ms 的 CFS 时间片就能把 2 s 窗口的 p99 推到 1 ms
-// （docs/57 §3.4），此时判红是拿环境当回归。所以一律 skip——把"测不准"明确
+// （docs/30 §3.4），此时判红是拿环境当回归。所以一律 skip——把"测不准"明确
 // 标出来，而不是给一个检测不到 100 µs 的绿色。
 constexpr double kGateBaselineUsableUs = 25.0;
 // 整机 busy 里扣掉本进程后的"外部占用"上限；load1 上限按每核 1.0 折算。
@@ -185,7 +185,7 @@ constexpr double kGateEnvLoadPerCpu = 1.0;
 // 3 轮里最多 1 轮违规。用配对多数而不是合并 p99/中位数，理由见 PrintGate 里的注释。
 // floor 防止空载 p99 是 0.1 µs 时把 1 µs 的抖动算成 10 倍；15 µs 的加性余量
 // 是"安静机器上的噪声带"——实测正确代码加载/空载比在 0.04–1.9 倍之间
-// （docs/57 §3.3），3 倍 + 15 µs 留了足够余量，同时 100 µs 的注入仍远超上限。
+// （docs/30 §3.3），3 倍 + 15 µs 留了足够余量，同时 100 µs 的注入仍远超上限。
 constexpr double kGateMaxAmplification = 3.0;
 constexpr double kGateBaselineFloorUs = 2.0;
 constexpr double kGateMinExcessUs = 15.0;
@@ -1678,7 +1678,7 @@ int PrintGate(const Options& options, const std::vector<LevelAccumulator>& accum
         std::max(kGateMaxAmplification * baseline_us, idle.median_p95_us + kGateMinExcessUs);
     const double amplification = loaded.median_p95_us / baseline_us;
 
-    // 逐轮配对 + p95 判决。两个理由都是实测（docs/57 §3.2/§3.4）：
+    // 逐轮配对 + p95 判决。两个理由都是实测（docs/30 §3.2/§3.4）：
     //
     //   1. 配对：同一轮的 idle/loaded 在时间上相邻，整机 2 ms 级突发通常只污染
     //      其中一轮；用合并 p99 / 三轮中位数时 8 次里假红过 1 次（空载中位 9 µs、

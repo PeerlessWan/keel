@@ -490,7 +490,7 @@ void CheckScalarsEqual(const Scalars& expected, const Scalars& actual) {
 
 // ---------------------------------------------------------------- 黄金字节
 //
-// 由 Python 的 struct 模块生成（docs/32-cdr.md §5 记录了生成命令）：
+// 由 Python 的 struct 模块生成（docs/21-cdr.md §5 记录了生成命令）：
 //   u8=0xAB, u16=0x1234, u32=0x89ABCDEF, u64=0x0123456789ABCDEF,
 //   i8=-128, i16=-32768, i32=-2147483647, i64=-0x0123456789ABCDEF,
 //   f32=1.5f, f64=-2.0, flag=true, 尾部填充 7 字节不编码。

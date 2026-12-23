@@ -11,7 +11,7 @@
 //   3. fifo + 非 root → W_EXECUTOR_FIFO_UNPRIVILEGED **警告而非错误**
 //   4. 映射层：pool 轮转绑核、rr/nice/stack_kb **如实映射**进 ScheduleConfig、
 //      wcet → budget_ns（原来那三条 "Scheduler 表达不了" 警告已随落地退场，
-//      见 docs/66-sched-attrs.md）
+//      见 docs/42-sched-attrs.md）
 //   5. 线程栈核算，以及"栈不进内存池预算"这条决策的反向证明
 //   6. 无执行器的图不产生任何 E_EXECUTOR_* / W_EXECUTOR_* 诊断（不与既有测试冲突）
 //

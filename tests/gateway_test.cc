@@ -1,6 +1,6 @@
 // Keel 对端网关抽象层的测试。
 //
-// 规格见 docs/01-architecture.md §12.2、docs/16-dependencies.md §8 与
+// 规格见 docs/01-architecture.md §12.2、docs/13-dependencies.md §8 与
 // docs/11-metrics.md（M-LAT-10，网关单跳附加延迟 p99 ≤ 500 µs）。
 //
 // 覆盖：

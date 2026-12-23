@@ -4,7 +4,7 @@
 //   - 若共享引用计数是瓶颈，读者数增加会引入 RMW 竞争，p99 应显著恶化
 //   - 若水位方案成立，读者数增加只增加只读的缓存行，p99 应基本持平
 //
-// 判据（docs/19 §6.3.1）：16 订阅者相对 1 订阅者的 p99 倍率应 ≤ 1.2。
+// 判据（docs/14 §6.3.1）：16 订阅者相对 1 订阅者的 p99 倍率应 ≤ 1.2。
 //
 // 说明：本测试用**同进程多线程**，不是多进程。跨进程扩展比需要 N 个子进程，
 // 留待后续；线程间的缓存行竞争已经能暴露 RMW 问题。
@@ -342,7 +342,7 @@ int main() {
             pass = false;
     }
 
-    std::printf("\ncriteria (docs/19 6.3.1): 16 subscribers p99 ratio <= 1.2x\n");
+    std::printf("\ncriteria (docs/14 6.3.1): 16 subscribers p99 ratio <= 1.2x\n");
     std::printf("result: %s\n", pass ? "PASS" : "FAIL");
     return pass ? 0 : 1;
 }

@@ -38,7 +38,7 @@
 //
 // 为什么是"换字段"而不是把头加长到 40 B：
 //   1. 加长会让每槽 +8 B，deployment.h 的 kServiceHeaderBytes、内存池预算与
-//      docs/56 的手算表全部要跟着改，换来的信息却是零；
+//      docs/33 的手算表全部要跟着改，换来的信息却是零；
 //   2. 新旧版本仍能读出对方的 client_id / correlation_id（这两个字段的偏移在
 //      v1/v2 一致，ReqHeader 下面的 static_assert 钉住），所以"版本不符"可以回一个
 //      明确的 kVersionMismatch，而不是连段都打不开、只能以超时收场。

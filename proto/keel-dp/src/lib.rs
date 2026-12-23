@@ -9,7 +9,7 @@
 //!   - 载荷读写走裸拷贝（seqlock 模式），在 Rust 内存模型下属于故意为之的
 //!     "可能撕裂 + 事后校验"，C++ 实现里用 fence + relaxed 访问表达同一语义
 //!
-//! 设计说明见 docs/15-datapath-spec.md。
+//! 设计说明见 docs/12-datapath-spec.md。
 
 use std::cell::UnsafeCell;
 use std::ptr;

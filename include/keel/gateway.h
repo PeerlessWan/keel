@@ -1,6 +1,6 @@
 // Keel 对端网关抽象层：把“Keel 通道 ↔ 外部中间件”的边界做成可测试接口。
 //
-// 定位（docs/01-architecture.md §12.2、docs/16-dependencies.md §8）：
+// 定位（docs/01-architecture.md §12.2、docs/13-dependencies.md §8）：
 //   - 网关是**进程外**边界，不放在控制环中间。DDS / ROS 2 的发现、线程池、
 //     分配器与 CVE 面都留在网关进程里，核心进程不链接对端实现。
 //   - 本文件只做字节转发、配置校验与统计，不理解 CDR / IDL / QoS。类型转换与

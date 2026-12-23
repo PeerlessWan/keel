@@ -34,7 +34,7 @@
 //
 // 用法：
 //   service_type_test            —— 跑全部用例，退出码 0 表示通过
-//   service_type_test --dump     —— 打印每个夹具图的真实诊断文本（docs/65 引用的
+//   service_type_test --dump     —— 打印每个夹具图的真实诊断文本（docs/41 引用的
 //                                   就是这份输出；改文案时先看这里再改文档）
 //
 // 退出码 0 表示全部通过。

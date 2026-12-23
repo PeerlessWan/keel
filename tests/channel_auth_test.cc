@@ -1,11 +1,11 @@
 // 数据面帧认证（include/keel/channel.h 的 auth 接线）：把 e2e_auth.h 的
 // SipHash-2-4 标签接到 Publisher/Subscriber 的收发路径上。
 //
-// 背景：docs/62 的认证层做完了、12 个用例全过，但 channel.h / ports.h / gateway.h
+// 背景：docs/38 的认证层做完了、12 个用例全过，但 channel.h / ports.h / gateway.h
 // 都不知道它存在——产品上 F04（"知道 DataID 且重算 CRC"的伪造帧被接受）仍然开着。
 // 本文件验的是**接线之后产品上还开着吗**，不是算法本身（算法已由 e2e_auth_test 覆盖）。
 //
-// 覆盖（与 docs/72-channel-auth.md 的 §3/§4/§5/§6 一一对应）：
+// 覆盖（与 docs/46-channel-auth.md 的 §3/§4/§5/§6 一一对应）：
 //   1. mac64 / mac32 正常往返：写端 Seal、读端 Verify，载荷逐字节一致；
 //      Borrow 走"原地验证"，载荷长度由帧头给出；
 //   2. F04 伪造帧（DataID 正确 + CRC 合法 + 无密钥）→ 丢弃 + auth_rejections+1，
@@ -20,7 +20,7 @@
 //   9. 部署层校验（E_AUTH_MODE_INVALID / E_AUTH_PAYLOAD_TOO_LARGE /
 //      W_AUTH_MAC32_WEAK）与内存池核算（认证开销进预算）；
 //  10. 与 E2E CRC 的关系：**开启认证后接收路径不再跑 Checker/CRC**——本文件用
-//      "CRC 故意写坏但 MAC 合法"的帧被接受来钉住这个决策（docs/72 §5）；
+//      "CRC 故意写坏但 MAC 合法"的帧被接受来钉住这个决策（docs/46 §5）；
 //  11. Context::Build 的密钥注入（AuthKeyring）与缺钥拒绝
 //      （E_CONTEXT_AUTH_KEY_MISSING）。
 //
@@ -216,7 +216,7 @@ void Mac64RoundTrip() {
     CHECK(subscriber->auth_stats().accepted == expected_accepted + 1);
 
     // 写侧零拷贝在认证通道上**不支持**：标签必须覆盖最终字节，而 Loan 在 Commit
-    // 时没有"写了多少载荷"的概念（docs/72 §6）。
+    // 时没有"写了多少载荷"的概念（docs/46 §6）。
     CHECK(!publisher->LoanSlot(16).has_value());
     Publisher::Loan loan;
     CHECK(publisher->LoanSlotEx(16, &loan) == keel::dp::LoanStatus::kInvalidArgument);
@@ -938,7 +938,7 @@ void ContextInjection() {
 
 // ---------------------------------------------------------------- 10. 与 CRC 的关系
 
-/// 决策（docs/72 §5）：MAC 覆盖整帧（含 CRC 字段），所以**开了认证就不再跑
+/// 决策（docs/46 §5）：MAC 覆盖整帧（含 CRC 字段），所以**开了认证就不再跑
 /// e2e::Checker/CRC**。这个用例用"CRC 故意写坏、但 MAC 合法"的帧来钉住它：
 ///   - 旧防线（Checker）会报 kBadCrc；
 ///   - 认证通道接受并交付。
@@ -1098,7 +1098,7 @@ void PerformanceOverhead() {
     }
     std::printf(
         "    注：认证帧的 16 位 length 把单帧上限定在 %zu B，所以判据只在 <=64 KB 内"
-        "有意义；10 kHz 控制环的安全区是 1 KB 量级（见 docs/72 §6）\n",
+        "有意义；10 kHz 控制环的安全区是 1 KB 量级（见 docs/46 §6）\n",
         keel::e2e::kMaxPayloadSize);
 
     // 只做"灾难性回归"守卫（共享 CI 的绝对时间不可比）：64 KB 比 1 KB 贵、

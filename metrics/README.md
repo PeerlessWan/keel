@@ -9,8 +9,8 @@
 | [`catalog.json`](catalog.json) | 31 项指标的**目标值 + 判据 + 结构化 `conditions`**；`M-LAT-02` 按读者模态分档（`variants`），`provisional` 标记表示目标尚未由实测反推 | 不是实测结果；标了 `provisional` 的数字不得对外引用 |
 | [`measured.json`](measured.json) | **实测台账**（schema 2）：每条带 `target` / `measured` / 八键 `conditions` / `conditions_delta` / `verdict` / `evidence` | 不是目标值；有 `blocking` 偏差的条目只能当 "as-measured" 参考 |
 
-两份文件的口径说明见 [39 指标台账](../docs/39-metrics-ledger.md)；`M-LAT-02` 的分档依据见
-[31 延迟判据](../docs/31-latency-criteria.md)。校验命令（都必须通过）：
+两份文件的口径说明见 [22 指标台账](../docs/22-metrics-ledger.md)；`M-LAT-02` 的分档依据见
+[20 延迟判据](../docs/20-latency-criteria.md)。校验命令（都必须通过）：
 
 ```bash
 python tools/check_measured.py .   # schema、字段、verdict 方向、conditions、覆盖
@@ -72,7 +72,7 @@ python tools/check_docs.py .       # 链接、表格、代码围栏
   "evidence": {
     "producer": "tests/lvis_sweep.cc --plan final（run A, phase/diff/1ms b=200）",
     "reproduce": "./build/lvis_sweep --plan final",
-    "source": "docs/31-latency-criteria.md §5.1/§5.5"
+    "source": "docs/20-latency-criteria.md §5.1/§5.5"
   },
   "notes": "p99 两次独立 run 都是 0.58 µs，但 p99.9 差 1300×；02-P 不设 p99.9 判据，对外引用必须同时给 p99.9 与 max。"
 }

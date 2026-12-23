@@ -45,7 +45,7 @@ flowchart LR
 
 ## 2. 零拷贝内存
 
-> 本节是概览。完整规格见 [15](15-datapath-spec.md)，成本与取舍见 [14 §4](14-rebuild-from-scratch.md)、[17 §8.2](17-selfbuild-analysis.md)。
+> 本节是概览。完整规格见 [12](12-datapath-spec.md)，成本与取舍见 [12 §4](12-datapath-spec.md)、[50 §8.2](50-scheme-choices.md)。
 > **早期版本描述的是 chunk 池 + 共享引用计数（iceoryx2 风格），该设计已废弃**，此处整体重写。
 
 ### 2.1 三个内存域
@@ -90,7 +90,7 @@ flowchart LR
 - 无存活读者时，扫描返回**扫描时刻的** `seq` 而不是 `u64::MAX`——后者在 C++ 回绕、在 Rust 饱和，两种都不是可用的哨兵
 - `latest` 通道**完全不查水位**，慢读者不会把 latest 堵成 queue
 
-> 完整实现（含 epoch 失效与并发推导）见 [14 §4.3](14-rebuild-from-scratch.md)；旧版"每圈查 `cursor ≥ seq`"已被取代，因为它让落后 1 条的读者阻塞。
+> 完整实现（含 epoch 失效与并发推导）见 [12 §4.3](12-datapath-spec.md)；旧版"每圈查 `cursor ≥ seq`"已被取代，因为它让落后 1 条的读者阻塞。
 
 ### 2.4 两种通道策略（按需二选一）
 
@@ -99,7 +99,7 @@ flowchart LR
 | `latest` | 随时覆盖 | **拷出**后使用 | 多一次拷贝 |
 | `queue` | 水位处**原地等待** | 原地借用 | 读者慢会拖慢写者 |
 
-借用、无租约、覆盖三者只能取二，不可能同时满足（[15 §7.1](15-datapath-spec.md)）。
+借用、无租约、覆盖三者只能取二，不可能同时满足（[12 §7.1](12-datapath-spec.md)）。
 
 ### 2.5 通知机制
 
@@ -143,7 +143,7 @@ flowchart LR
 
 QUIC **强制 TLS 1.3**。这本来是负担——但现在它让我们**一次拿到两样东西**：可靠传输 + 满足 UN R155 / ISO 21434 的传输加密。
 
-原本这两件事要分开做（自研 ARQ + 单独上 TLS），现在合并了。代价是引入了 TLS 后端依赖（见 [16](16-dependencies.md)）。
+原本这两件事要分开做（自研 ARQ + 单独上 TLS），现在合并了。代价是引入了 TLS 后端依赖（见 [13](13-dependencies.md)）。
 
 #### 保留下来的自研部分
 
@@ -166,7 +166,7 @@ QUIC 只管"把字节可靠/不可靠地送到对端"。仍然由我们做的：
 
 1 Gb 链路实际可用约 110 MB/s。若点云回传需 300 MB/s，必须上 10 Gb 或 RDMA —— 这是**部署决策**。`keel analyze net` 根据 deployment 声明的通道带宽与频率估算链路占用，超 70% 即告警。
 
-> RDMA 当前**未选型**（是 `verbs` 还是 `PCIe P2P` 取决于"板内互联"还是"跨机"，两者不是一回事），见 [16 §7](16-dependencies.md)。默认构建不含 RDMA。
+> RDMA 当前**未选型**（是 `verbs` 还是 `PCIe P2P` 取决于"板内互联"还是"跨机"，两者不是一回事），见 [13 §7](13-dependencies.md)。默认构建不含 RDMA。
 
 ---
 

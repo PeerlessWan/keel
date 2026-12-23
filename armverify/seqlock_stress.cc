@@ -1,4 +1,4 @@
-// 47 · 读侧 LoadLoad 屏障的压力探针（配套 docs/47-arm-barrier-verify.md）。
+// 47 · 读侧 LoadLoad 屏障的压力探针（配套 docs/26-arm-barrier-verify.md）。
 //
 // 目的：构造「多读者 + 写者高速覆盖 + 读者校验帧内自洽」的窗口，看是否存在
 // **标记复验通过、但载荷自相矛盾**的帧——也就是 seqlock 的漏检（false negative）。

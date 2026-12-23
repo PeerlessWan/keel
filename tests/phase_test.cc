@@ -1,6 +1,6 @@
 // 相位锁定等待器（keel/phase.h）的测试。
 //
-// 覆盖（对应 docs/43-phase-lock.md 的验收清单）：
+// 覆盖（对应 docs/24-phase-lock.md 的验收清单）：
 //   1. 1000 次 WaitUntil 的偏差分布（p50/p90/p99/max），与纯 clock_nanosleep 对比；
 //      同时验证 head 固定 200 µs（关自校准）与产品默认（开自校准）两种配置。
 //   2. 读者 CPU 占用：/proc/self/stat 的 utime+stime 差分（主口径）+ 同窗口的
@@ -295,7 +295,7 @@ Dist g_baseline_dist;
 
 /// 时间轴一致性：PhaseLock 用 CLOCK_MONOTONIC，executor.h 用 std::chrono::
 /// steady_clock。Linux 上两者是同一条轴，两个 API 的截止时刻可以直接互换——
-/// 这是 docs/43 §7「分工而不合并」的前提，错了就会静默睡上几个小时。
+/// 这是 docs/24 §7「分工而不合并」的前提，错了就会静默睡上几个小时。
 void TestClockAxis() {
     std::printf("[0] 时间轴：CLOCK_MONOTONIC vs std::chrono::steady_clock\n");
     const uint64_t mono = NowNs();
@@ -318,7 +318,7 @@ void TestClockAxis() {
 
 void TestDeviationDistribution() {
     std::printf("[1] 1000 次偏差分布：相位锁定 vs 纯 clock_nanosleep\n");
-    constexpr uint64_t kPeriodNs = 1000000;  // 1 kHz，与 docs/31 的 W1 一致
+    constexpr uint64_t kPeriodNs = 1000000;  // 1 kHz，与 docs/20 的 W1 一致
     constexpr size_t kSamples = 1000;
 
     // 基线：纯绝对睡眠。它测的是"定时器 + 调度器"的地板，任何睡眠型读者都
@@ -335,7 +335,7 @@ void TestDeviationDistribution() {
         return auto_lock.WaitUntil(deadline);
     });
 
-    // docs/31 的 phase/b200 配置：固定 200 µs、不自校准。
+    // docs/20 的 phase/b200 配置：固定 200 µs、不自校准。
     keel::PhaseLock::Config fixed_cfg;
     fixed_cfg.auto_calibrate = false;
     keel::PhaseLock fixed_lock(fixed_cfg);
@@ -381,7 +381,7 @@ void TestDeviationDistribution() {
     // 抢核无关，实测 0.05 µs。相位锁定失效时它会立刻塌回纯睡的量级（~60 µs）。
     CHECK_LE(auto_dist.p50, 5.0);
     // p99 不设紧阈值：宿主在**自旋段**把线程换下核，会让单次等待晚几十微秒，
-    // 而这不是相位锁定能修的（docs/31 §5.6 的第三条）。这里只留一个"没有整个
+    // 而这不是相位锁定能修的（docs/20 §5.6 的第三条）。这里只留一个"没有整个
     // 塌掉"的宽松上界。
     CHECK_LE(auto_dist.p99, 500.0);
 }
@@ -468,7 +468,7 @@ void TestBoundaries() {
         CHECK(stats.spun_ns * 10 > run.wall_ns * 9);  // 90% 以上的墙钟在自旋
         CHECK(run.cpu_ns_pct() > 80.0);               // 接近占满一个核
         // 纯自旋的**中位数**必须是 ns 级（它决定"有没有真的在旋"）；p99 受宿主
-        // 抢占支配（docs/31 §5.6），这里只留一个宽松上界。
+        // 抢占支配（docs/20 §5.6），这里只留一个宽松上界。
         CHECK_LE(dist.p50, 2.0);
         CHECK_LE(dist.p99, 500.0);
 #endif
@@ -821,7 +821,7 @@ void TestTimerSlackScope() {
         CHECK_EQ(ReadTimerSlackNs(), before);
     }
 
-    // 7c. 四格实测：slack × 自校准。这是 docs/43 §4 决策的原始数据。
+    // 7c. 四格实测：slack × 自校准。这是 docs/24 §4 决策的原始数据。
     //     固定 head 时 slack 在替自旋干活；自校准之后 slack 才真正变成 CPU 收益。
     struct Row {
         Run run;
@@ -850,7 +850,7 @@ void TestTimerSlackScope() {
             row.run.cpu_pct(), row.run.cpu_ns_pct());
     };
     std::printf(
-        "  （fixed200 = 固定 head=200 µs / 关自校准，是 docs/31 的对照配置，"
+        "  （fixed200 = 固定 head=200 µs / 关自校准，是 docs/20 的对照配置，"
         "不是推荐配置）\n");
     print_row("fixed200/slack=default", fixed_default);
     print_row("fixed200/slack=1ns", fixed_one);
@@ -859,7 +859,7 @@ void TestTimerSlackScope() {
     CHECK_EQ(ReadTimerSlackNs(), before);  // 四次都恢复干净
 
     // 固定 head 时，把 slack 压到 1 ns 只会让"本来被 slack 吃掉的那段"变成
-    // 自旋 → CPU 上升、延迟不变（docs/31 §5.1 的 4.8% vs 9.6%）。延迟这一半
+    // 自旋 → CPU 上升、延迟不变（docs/20 §5.1 的 4.8% vs 9.6%）。延迟这一半
     // 是硬断言：两种配置都必须赢过纯睡的地板。
     CHECK(fixed_default.run.dist().p50 * 10.0 < g_baseline_dist.p50);
     CHECK(fixed_one.run.dist().p50 * 10.0 < g_baseline_dist.p50);
@@ -867,7 +867,7 @@ void TestTimerSlackScope() {
     // 运行期内出现一次"睡过截止"，快速放大会合法地把它抬到夹紧上界，于是
     // "slack=1 的 head 更小"在单次 0.8 s 的窗口里不再可见。同一份代码 8 次里
     // 错 1 次，说明这条断言量的是宿主噪声而不是实现。结构性断言在 7a/7b
-    // （作用域与恢复），性能结论见 docs/43 §4 的四格表。
+    // （作用域与恢复），性能结论见 docs/24 §4 的四格表。
 }
 
 // ------------------------------------------------------------------ 环境

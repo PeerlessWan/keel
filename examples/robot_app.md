@@ -45,7 +45,7 @@ ctest --test-dir build/linux -R robot_app -V         # 只跑这一个，-V 看�
 | `5` | 调度器启动失败 |
 
 连续跑 3 次，退出码 `0, 0, 0`。共享内存段随 `Publisher` / `Subscriber` 析构回收
-（Linux 上是析构时显式 `shm_unlink`，见 [22 §3 P0-1](../docs/22-posix-portability.md)），
+（Linux 上是析构时显式 `shm_unlink`，见 [54 §3 P0-1](../docs/54-release-v0.1.0.md)），
 所以紧接着再跑不会撞段名。
 
 ## 看到什么（一次完整运行的输出）

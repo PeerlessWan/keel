@@ -1,6 +1,6 @@
 // Keel 端到端**帧认证**（E2E authentication）：在 CRC-32C 之上补一层带密钥的完整性。
 //
-// 为什么需要（docs/52 F04 实测）：CRC 只防**随机**错误。攻击者知道 DataID 与线格式
+// 为什么需要（docs/29 F04 实测）：CRC 只防**随机**错误。攻击者知道 DataID 与线格式
 // 之后可以自己重算 CRC，构造任意"合法"帧——那种伪造帧在 e2e.h 下被接受。所以
 // "伪装源 100% 检出"这句话只在"对端不会蓄意构造帧"的前提下成立；要覆盖蓄意伪造，
 // 需要一条**只有持钥方算得出来**的标签。本文件就是那条标签。
@@ -24,11 +24,11 @@
 //   kMac64: tag = h                                  // 8 B 小端
 //   kMac32: tag = h & 0xFFFFFFFF                     // **低** 32 位，4 B 小端
 //
-// 为什么是 SipHash-2-4（完整论证见 docs/62-e2e-auth.md）：
+// 为什么是 SipHash-2-4（完整论证见 docs/38-e2e-auth.md）：
 //   - 它就是为"短消息 + 攻击者可自选输入"设计的 PRF，密钥恰好 128 位、**不需要
 //     nonce**（Poly1305 那种一次性 MAC 复用密钥就会崩，得再引一层密钥派生）；
 //   - 纯 64 位算术、无查表（没有 cache-timing 侧信道）、代码 < 100 行，
-//     实测约 1.0–1.4 cycles/byte（见 docs/62 §6），1 KB 帧约 380 ns；
+//     实测约 1.0–1.4 cycles/byte（见 docs/38 §6），1 KB 帧约 380 ns；
 //   - 有对抗性分析历史（论文 + 多轮缩减版的差分攻击，2-4 未被实际攻破），
 //     被 Linux 内核、Redis、Rust、Perl、Ruby 等长期使用。
 //
@@ -43,7 +43,7 @@
 // ---------------------------------------------------------------- 密钥与威胁模型
 //
 // 密钥由**装配层**（deployment / 供应流程）注入，**不进帧、不落日志、不参与 CRC**。
-// 本库不读文件、不读环境变量：密钥从哪里来是上层策略问题，见 docs/62 §4。
+// 本库不读文件、不读环境变量：密钥从哪里来是上层策略问题，见 docs/38 §4。
 //
 // 防的是：能读总线/网络、能构造并注入任意帧与任意 DataID、知道本文件全部细节
 // （Kerckhoffs）的**外部**攻击者——即 F04 里的"多厂商 ECU / 网关外网侧"。
@@ -447,7 +447,7 @@ inline Authenticator Authenticator::Create(AuthMode mode, const AuthMaterial& ma
 
 inline Authenticator::~Authenticator() {
     // 尽力清零（best effort）：编译器可以省略普通死存储，volatile 写不会被优化掉。
-    // 这挡不住 core dump / 交换分区 / 虚拟机快照——见 docs/62 §4 的威胁模型。
+    // 这挡不住 core dump / 交换分区 / 虚拟机快照——见 docs/38 §4 的威胁模型。
     volatile uint64_t* p0 = &k0_;
     volatile uint64_t* p1 = &k1_;
     volatile uint64_t* q0 = &prev_k0_;

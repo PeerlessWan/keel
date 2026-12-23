@@ -4,7 +4,7 @@
 
 `tests/soak_test.cc` 是 Keel 的长稳测试程序（不依赖测试框架），对应
 [docs/10-verification.md §4](../docs/10-verification.md) 的长稳配置与通过判据，以及
-[docs/19-test-matrix.md §4.2](../docs/19-test-matrix.md) 的 **T-S-01**（deadline miss
+[docs/14-test-matrix.md §4.2](../docs/14-test-matrix.md) 的 **T-S-01**（deadline miss
 统计）与 **T-S-02**（全链路长稳：RSS 增长、fd/线程无增长、延迟不漂移）。
 
 它只做一件事：**在持续的真实混合负载下，每 10 s 采一次样并断言一组不变量**。
@@ -49,7 +49,7 @@ soak_test [--minutes N] [--readers R] [--leak]
 退出码：**5 条不变量全部成立 → 0**；任一被破坏 → 1；参数或初始化错误 → 2。
 
 建议规模：PR 用 `--minutes 2` 冒烟（证明判据本身工作）；每日用 `--minutes 60`；T-S-02
-的 72 h / 168 h 用 `--minutes 4320` / `--minutes 10080`，放在 [docs/19 §8](../docs/19-test-matrix.md)
+的 72 h / 168 h 用 `--minutes 4320` / `--minutes 10080`，放在 [docs/14 §8](../docs/14-test-matrix.md)
 的 E2 隔离测台上跑。
 
 ## 3. 负载模型
@@ -202,7 +202,7 @@ seqlock 标记骗过了撕裂检测，"读到了错误数据"也跑不掉（静�
 延迟分位与滑窗 p99 首尾漂移、内存（基线/终值/增长/峰值/预算/折合 MB/h/最长单调上升
 串）、句柄、看门狗（Check 次数、missed、最大 Check 间隔、何时离开 kOk）、每个组件的
 步数/overrun/均值/最大值、5 条不变量逐条 OK/FAIL、以及违规清单（首犯时刻 + 说明）。
-最后一行是机器可读的 `Registry::ToJson()`，可直接进 [docs/19 §11.1](../docs/19-test-matrix.md)
+最后一行是机器可读的 `Registry::ToJson()`，可直接进 [docs/14 §11.1](../docs/14-test-matrix.md)
 的 `report/run-<timestamp>.json`。
 
 ## 7. 参考运行（`--minutes 2`，PASS）
@@ -267,7 +267,7 @@ RESULT: PASS (all 5 invariants held)
 5. **看门狗 12000 次 Check、0 missed**，两个组件各 12003 步、0 overrun。
 6. **本机同一天的三次 2 分钟运行里，`max` 分别是 12.06 ms / 90.11 µs / 475 µs**，组件
    单步最大到过 1.23 ms——都是 OS 抢占（单帧被停 12 ms），不是 keel 的延迟。所以本程序的
-   **判据里没有延迟**，只把分位数和漂移打印出来：[docs/15 §1.4](../docs/15-datapath-spec.md)
+   **判据里没有延迟**，只把分位数和漂移打印出来：[docs/12 §1.4](../docs/12-datapath-spec.md)
    已经声明开发机上 p99/max 由调度主导。同理 `window p99 -15.8%` 只报告不判定——
    0.61→0.51 µs 在 512–1024 ns 段只有一个桶的差别（桶宽 32 ns），是噪声不是回归。
    真要判 p99 漂移，必须在 E2 隔离测台上跑。
@@ -386,7 +386,7 @@ RESULT: FAIL (invariant violated)
 发现，值得按 [docs/10 §8.2](../docs/10-verification.md) 的泄漏检测流程查下去。
 
 要降低这条判据的环境敏感度（同时不削弱 T-F-05 的检出承诺），正确做法不是放宽 200 ms，
-而是：把 soak 放到 [docs/19 §8](../docs/19-test-matrix.md) 的 E2 隔离测台；或者给
+而是：把 soak 放到 [docs/14 §8](../docs/14-test-matrix.md) 的 E2 隔离测台；或者给
 100 Hz 组件设 `ScheduleConfig::priority > 0`（本程序刻意保留默认值，避免把"能不能拿到
 实时优先级"混进稳定性结论里）。
 

@@ -13,7 +13,7 @@
 // 自旋补齐"——那种写法在 Linux 上只会把一个核烧满。分片（detail::
 // kSleepChunkNs）只为让 Stop()/退出能在一个毫秒级延迟内打断等待。
 //
-// 与 phase.h 的分工（决策见 docs/43-phase-lock.md §7）：
+// 与 phase.h 的分工（决策见 docs/24-phase-lock.md §7）：
 //   本文件的 detail::SleepUntil 是"不知道事件到达时刻"的**通用节拍**——纯睡、
 //   零自旋、分片可打断。它服务于执行器的固定周期（节拍本身就是截止时刻）。
 //   已知下一条数据的到达时刻时（周期性消费者的相位锁定），用 keel::PhaseLock：
@@ -21,7 +21,7 @@
 //   CLOCK_MONOTONIC 一条时间轴（steady_clock 在 Linux 上就是它），截止时刻可以
 //   直接互换，所以是分工而不是两套互不相干的节拍。
 //   这里**不**加自旋：Executor 的默认使用者没有独占核，自旋会把每个默认应用
-//   变成一个吃满核的忙等（docs/31 §5.6a 的实测）。
+//   变成一个吃满核的忙等（docs/20 §5.6a 的实测）。
 //
 // 应用从 keel::runtime::Runtime 进入。本文件的 Executor 留给测试直接构造；
 // 产品路径按部署图在 Runtime 里选择 Scheduler、相位或 LET，不在组件里自己 Create。

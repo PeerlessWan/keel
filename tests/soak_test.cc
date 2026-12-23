@@ -1,7 +1,7 @@
 // Keel 长稳（浸泡）测试：短测试抓不到的问题——内存缓慢增长、计数溢出、时间漂移、
 // 句柄耗尽——只有长跑才暴露。
 //
-// 规格见 docs/10-verification.md §4（长稳）与 docs/19-test-matrix.md §4.2
+// 规格见 docs/10-verification.md §4（长稳）与 docs/14-test-matrix.md §4.2
 // （T-S-01 deadline 统计 / T-S-02 全链路长稳）。
 //
 // 本程序跑一个真实的混合负载，并在每个采样点断言一组**不变量**；任何一条被破坏即判
@@ -92,7 +92,7 @@ constexpr double kMemoryLimitBytesPerHour = 5.0 * 1024.0 * 1024.0;
 //
 // sanitizer 构建要单独抬高：RSS 里还包含 sanitizer runtime 自己的影子内存与记账，
 // 那是"尺子自身的噪声"，不是被测对象的增长。同一份负载、同一台机器实测
-// （docs/30-sanitizers.md §5.3）：普通 Debug 120 s 只涨 8 KB，ASan 120 s 涨 3.7 MB，
+// （docs/47-sanitizers.md §5.3）：普通 Debug 120 s 只涨 8 KB，ASan 120 s 涨 3.7 MB，
 // TSan 30 s 涨 2.4 MB；且 LSan 在退出时报告 0 泄漏、关掉 quarantine 也不改变斜率、
 // 增长是匿名页且逐步收敛——所以按 16 MB 地板（约 4× 实测上界）放行。
 // 5 MB/h 的速率项与单调上升判据一并按同一比例放宽，长跑（非 sanitizer）不受影响。

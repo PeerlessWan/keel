@@ -1,7 +1,7 @@
 // 故障注入矩阵 F01–F10 的实现与可观测性断言。
 //
-// 规格见 docs/19-test-matrix.md §4.1（以该表为准）与 docs/10-verification.md §3.1。
-// 报告与实测数字见 docs/52-fault-matrix.md。
+// 规格见 docs/14-test-matrix.md §4.1（以该表为准）与 docs/10-verification.md §3.1。
+// 报告与实测数字见 docs/29-fault-matrix.md。
 //
 // 这个文件不是"把故障注入器跑一遍"，而是对每条故障回答四个问题：
 //   ① 怎么注入（可复现：固定 seed / 真实子进程 / 真实资源耗尽）；
@@ -25,7 +25,7 @@
 //
 // 与仓库其他测试一致：不用 gtest，CHECK 计数 + main 返回退出码。
 //
-// 三态退出约定（见 docs/74-silent-pass.md，与 lat_1mb / jit_w5 的 0/非 0 对齐）
+// 三态退出约定（见 docs/48-silent-pass.md，与 lat_1mb / jit_w5 的 0/非 0 对齐）
 // ---------------------------------------------------------------------------
 //   0   **跑了并通过**，或**环境确实不满足**（某条判据预先声明了环境门限）：
 //       后者打印 `[skip] <原因>`、在汇总表里显示 SKIP，并在末尾单独列出"跳过了
@@ -1226,7 +1226,7 @@ void RunF04Spoof() {
         CHECK_EQ(security_actions, 1);
 
         // 4c：知道 DataID、且能重算 CRC 的攻击者。E2E 是完整性校验不是认证，
-        // 这一帧会被接受——这是 docs/52 §5 记录的已知残余风险，不是测试写错了。
+        // 这一帧会被接受——这是 docs/29 §5 记录的已知残余风险，不是测试写错了。
         {
             const size_t sealed = SealFrame(frame, sizeof frame, 2, kDataId, 1);
             CHECK(publisher->Publish(frame, sealed));
@@ -1389,7 +1389,7 @@ void RunF05Hang(bool quick) {
     // 下面 5 个是**跨线程**的。原来是普通变量，两侧只靠 sleep_for 错开 —— TSan 报
     //   data race: Write of size 8 ... by thread T2 (#0 RunF05Hang 回调)
     //              Previous read ... by main thread (RunF05Hang 轮询)
-    // 与本仓库 docs/30 §6.2 判定为**真问题**的那条是同一类（"只用 sleep 同步"）。
+    // 与本仓库 docs/47 §6.2 判定为**真问题**的那条是同一类（"只用 sleep 同步"）。
     //
     // 这里必须分清两种收尾，别混：
     //   - **级别回调**在 monitor 线程的 Tick 里跑，主线程在 join 之前就要读它的结果
@@ -2466,7 +2466,7 @@ void RunF08ClockJump() {
         });
 
         // 应用层只做了"把健康度接到 Supervisor"这一层胶水；产品代码里没有这条线，
-        // 见 docs/52-fault-matrix.md §5 的缺陷 D-F08-1。
+        // 见 docs/29-fault-matrix.md §5 的缺陷 D-F08-1。
         for (int i = 0; i < 200; ++i) {
             if (i == 60) {
                 // 墙钟一次前跳 250 ms（单调轴不受影响）

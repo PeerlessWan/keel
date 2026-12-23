@@ -992,7 +992,7 @@ void TestNullValueAndUnknownNestedKey() {
 
 void TestDesignOnlyKeys() {
     // `profiles` / `executors` / `transport` / `watchdog` / `degradations` 都已经实现
-    // （见 docs/40-yaml.md §5）。IsDesignOnlyKey 现在只剩 `deployment` 与 `memory`。
+    // （见 docs/23-yaml.md §5）。IsDesignOnlyKey 现在只剩 `deployment` 与 `memory`。
     const DeploymentResult result = ParseDeployment(JoinLines({
         "version: 1",
         "memory: {}",

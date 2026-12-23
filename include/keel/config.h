@@ -82,14 +82,14 @@
 //     拒绝加载的图危险得多。
 //   - **密钥永不进本文件**：这里只声明模式。声明了 mac32/mac64 却没在装配层注入
 //     密钥时，`Context::Build` 直接失败（`E_CONTEXT_AUTH_KEY_MISSING`），不会静默
-//     降级成 none（见 docs/72 §2、context.h §2）。
+//     降级成 none（见 docs/46 §2、context.h §2）。
 //
 // 两者都**参与段布局**：auth 的开销在槽位内（e2e 头 12 B + tag），integrity 的在
 // 段尾（`AlignUp(depth × 4, 64)` B 的 CRC 数组），所以内存池核算（E_POOL_TOO_SMALL）
 // 与建段走同一个口径。默认值（none / off）下布局与加这两个键之前逐字节一致。
 //
 // 关于 `cores` / `executors`：`GraphSpec` 现在**有**执行器字段
-// （`executors` / `component_executor`，见 docs/59-deploy-cores.md），但本行式
+// （`executors` / `component_executor`，见 docs/35-deploy-cores.md），但本行式
 // 格式还没有接入它们（接入的是 YAML 那条路径，见 yaml.h）。所以这里仍然不支持
 // `cores` / `executors`：写了会报未知键，而不是静默丢弃。静默丢弃一项真实的部署
 // 约束比报错危险得多；"结构有了但本格式没接"同样要说清楚，否则读注释的人会以为
@@ -861,7 +861,7 @@ private:
                 block.channel.many = value;
             }
         } else if (key == "auth") {
-            // 与 YAML 的 `auth:` 逐字同义：只声明模式，密钥由装配层注入（docs/72 §2）。
+            // 与 YAML 的 `auth:` 逐字同义：只声明模式，密钥由装配层注入（docs/46 §2）。
             deploy::AuthMode value = deploy::AuthMode::kNone;
             if (ParseAuthModeValue(tokens, 2, key, line_number, value)) {
                 block.channel.auth = value;

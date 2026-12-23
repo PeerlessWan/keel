@@ -1,6 +1,6 @@
 // Keel 降级链的配置层：把 `degradation` 块的声明接进 Supervisor（header-only）。
 //
-// 规格见 docs/29-supervisor.md（§2.3 降级配置、§7 测试表）；
+// 规格见 docs/19-supervisor.md（§2.3 降级配置、§7 测试表）；
 // 文本语法的解析在 config.h（`degradation <触发源名> { ... }`，解析期只保证语法与
 // “键齐备、值的形式对”）。
 //
@@ -13,7 +13,7 @@
 //      不派发动作，所以恢复动作必须由应用在级别回调里执行（见 FindRecoveryRule）。
 //
 // 为什么“动作是否注册”必须在 Build 期查：Supervisor 在运行期发现动作缺失时只把
-// stats().action_missing 加一，然后**照常迁移级别**——安全状态不能等动作（docs/29
+// stats().action_missing 加一，然后**照常迁移级别**——安全状态不能等动作（docs/19
 // §8.3）。也就是说“kSafeStop 只是个数字”这种事在运行期只能被计数，拦不住。配置层
 // 把动作表当成 Build 的必填输入，于是“配置写了动作但忘了注册”变成一条带行号的
 // 启动期错误，而不是上线之后才被发现的一条统计。
@@ -60,7 +60,7 @@ struct Rule {
 ///
 /// 它同时承担两件事：① 校验配置里出现的动作名；② 给构造出来的 Supervisor 注册动作。
 /// 校验与注册用的是同一张表，所以“配置里写了、代码里忘了注册”不可能在 Build 之后
-/// 才暴露——这正是 docs/29 §8.3 说的那个最常见的上线事故。
+/// 才暴露——这正是 docs/19 §8.3 说的那个最常见的上线事故。
 ///
 /// 空名字被忽略（配置里也不可能引用空动作名：解析期就拒绝空值）。同名重复登记以
 /// 最后一次为准（与 Supervisor::OnAction 一致）。
@@ -349,7 +349,7 @@ inline Result Validate(const std::vector<config::DegradationSpec>& specs,
 ///
 /// 规则顺序：**配置规则在前（声明顺序）、手工规则在后**。手工规则不做语义校验——
 /// 它们是编译期常量，代码就是唯一真相；Supervisor 构造期会把非法手工规则计入
-/// stats().invalid_rules、把未注册动作计入 action_missing（docs/29 §9），与引入
+/// stats().invalid_rules、把未注册动作计入 action_missing（docs/19 §9），与引入
 /// 配置层之前完全一致。也就是说编程接口没有被配置挤掉，只是多了一条来源。
 inline Result Build(const std::vector<config::DegradationSpec>& specs, const ActionTable& actions,
                     const std::vector<DegradationRule>& manual_rules = {},
@@ -399,7 +399,7 @@ inline Result Build(const config::ParseResult& parsed, const ActionTable& action
 /// 查“离开 from 这一级（向更轻的方向）时该执行哪个恢复动作”。没有匹配返回 nullptr。
 ///
 /// 恢复动作的执行者是**应用**：Supervisor 的恢复路径只做级别迁移，不派发动作
-/// （docs/29 §4.3：降级动作名表达“进入更安全的一级”，恢复的语义不同）。典型接法：
+/// （docs/19 §4.3：降级动作名表达“进入更安全的一级”，恢复的语义不同）。典型接法：
 ///
 ///     supervisor.SetLevelCallback([&](Level from, Level to) {
 ///         if (const supcfg::Rule* rule = supcfg::FindRecoveryRule(built.rules, from)) {

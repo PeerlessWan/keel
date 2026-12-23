@@ -108,15 +108,15 @@
 > `M-LAT-03#loan-rt-isolated` 各带 `provisional: true` + `missing`（隔离核 / SCHED_FIFO / mlockall），
 > 因为这两个 15 µs 目标从未在自身条件下测过；`M-LAT-06` / `M-CMP-01` / `M-JIT-03` / `M-ROB-05` /
 > `M-LAT-10` 仍是整条指标级 provisional。**标记未清除前，这些数字不得对外引用**
-> （见 [12 审计 P0-3](12-audit.md)）。已由实测反推的阈值（`M-LAT-08` / `M-LAT-09`）已清除标记。
+> （见 [06 审计 P0-3](06-roadmap.md)）。已由实测反推的阈值（`M-LAT-08` / `M-LAT-09`）已清除标记。
 
 ### 4.1 已有实测的指标（Linux，2026-12-16）
 
 | ID | 实测 | 平台 / 样本 | 判定 |
 |---|---|---|---|
 | M-LAT-01 | p99 **0.047 µs** | x86-64，1 KB 载荷，100 万样本 | PASS（目标 1.5 µs） |
-| M-LAT-02 | p50 **12.7 µs** / p99 **228.9 µs**（旧）→ 重测 p99 **20.6 / 28.6 µs**（阻塞）、**0.58 µs**（相位锁定） | x86-64，64 B；旧数据未注明隔离核 / `SCHED_FIFO`；重测为共享 KVM、无 RT，各 2 万样本 | 按档看 **FAIL**：`spin` PASS、`phase` 在 ARM 上 FAIL、`notify` 共享机 p99.9 超界、`notify-rt` UNMEASURED。见 [31](31-latency-criteria.md) |
-| M-LAT-03 | `loan`+自旋 p99 **0.566 µs**（10 Hz）/ **0.353**（1 kHz）；`loan`+notify **235.74 µs**；`Publish` 自旋 **76.62** / notify **315.16 µs** | x86-64 KVM，共享机、无 RT，5 轮 × 500，load1 0.05–12.7 | 按路径看 **FAIL**：前两条 PASS；`publish-copy` 的 notify 记录 **FAIL**；`loan-rt` UNMEASURED。见 [48](48-lat-1mb.md) |
+| M-LAT-02 | p50 **12.7 µs** / p99 **228.9 µs**（旧）→ 重测 p99 **20.6 / 28.6 µs**（阻塞）、**0.58 µs**（相位锁定） | x86-64，64 B；旧数据未注明隔离核 / `SCHED_FIFO`；重测为共享 KVM、无 RT，各 2 万样本 | 按档看 **FAIL**：`spin` PASS、`phase` 在 ARM 上 FAIL、`notify` 共享机 p99.9 超界、`notify-rt` UNMEASURED。见 [20](20-latency-criteria.md) |
+| M-LAT-03 | `loan`+自旋 p99 **0.566 µs**（10 Hz）/ **0.353**（1 kHz）；`loan`+notify **235.74 µs**；`Publish` 自旋 **76.62** / notify **315.16 µs** | x86-64 KVM，共享机、无 RT，5 轮 × 500，load1 0.05–12.7 | 按路径看 **FAIL**：前两条 PASS；`publish-copy` 的 notify 记录 **FAIL**；`loan-rt` UNMEASURED。见 [27](27-lat-1mb.md) |
 | M-LAT-04 | `loan`+拷出 p99 **73.38 µs**、原地读 **88.18**、`publish` **143.47 µs** | 同上 | `loan` 两条 PASS（目标 100 µs）；`publish` **FAIL**（搬两次 1 MiB） |
 | M-LAT-08 | 自旋 **69.08 µs**、notify **475.94 µs** | 同上，硬件 4 路 CRC（25.26 GB/s） | 按档看 **PASS**（100 / 600 µs）；查表实现不达标 |
 | M-JIT-01 | x86 **0.59 µs**；Jetson **2.55 µs**；RK3588 **35.6 µs** | 4 KB @ 10 kHz，p99.9 | 前两档 PASS，RK3588 **FAIL**（目标 20 µs） |
@@ -128,7 +128,7 @@
 > 指标级 **31 项 = 3 PASS / 4 FAIL / 23 UNMEASURED / 1 合并**（`M-LAT-07` → `M-LAT-02#spin`）。
 > 上表的 7 项就是"有实测"的全部（`M-LAT-01` / `02` / `03` / `04` / `08` / `09` / `M-JIT-01`），其余 23 项仍是目标值。
 >
-> 台账本体在 [`metrics/measured.json`](../metrics/measured.json)；**口径、字段规则与记录粒度以 [39 指标台账口径](39-metrics-ledger.md) 为准**（本文只引用结论，不定义口径）；判据与阈值见 [31](31-latency-criteria.md)、[`metrics/README.md`](../metrics/README.md)。
+> 台账本体在 [`metrics/measured.json`](../metrics/measured.json)；**口径、字段规则与记录粒度以 [22 指标台账口径](22-metrics-ledger.md) 为准**（本文只引用结论，不定义口径）；判据与阈值见 [20](20-latency-criteria.md)、[`metrics/README.md`](../metrics/README.md)。
 
 ---
 

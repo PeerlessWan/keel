@@ -1,6 +1,6 @@
 // POSIX 实现：命名信号量（sem_open / sem_clockwait，老 glibc 回退 sem_timedwait）。
 //
-// 本文件的可移植性要点（逐条对应 docs/22-posix-portability.md）：
+// 本文件的可移植性要点：
 //   - sem_open 的名字同样必须是"单个前导 '/' + 不含其它 '/'"；Linux 上名字
 //     还存在 /dev/shm/sem.<name> 里，因此上限是 NAME_MAX-4 而不是 NAME_MAX。
 //   - sem_timedwait 的绝对超时按 POSIX 只对 CLOCK_REALTIME 定义：系统时间被

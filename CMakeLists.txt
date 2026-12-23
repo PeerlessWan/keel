@@ -280,7 +280,7 @@ if(KEEL_BUILD_TESTS)
   # ------------------------------------------------------------ 数据面 / PAL
   keel_add_test(ring_test)
   # 跨进程套件（shm_ring_test / borrow_shm_test / shm_rtt_test）的三态约定见
-  # docs/74-silent-pass.md：环境不满足（/dev/shm 空间不足）→ `[skip] <原因>` +
+  # docs/48-silent-pass.md：环境不满足（/dev/shm 空间不足）→ `[skip] <原因>` +
   # exit 0；测试没跑起来（空间够却建不出段、子进程没起、握手超时）→ exit 非 0；
   # 跑了且判据成立 → exit 0。不要把"没跑"改成 exit 0。
   keel_add_test(shm_ring_test TIMEOUT 300)
@@ -292,7 +292,7 @@ if(KEEL_BUILD_TESTS)
   # 槽位完整性校验（可选 CRC-32C，include/keel/dp/ring.h）：翻任意 bit → kCorrupt
   # 且不碰调用方缓冲、开关关闭与旧布局逐字节一致、Loan 在 Commit 时算 CRC、
   # Borrow 原地校验、RequiredBytes/budget 一致、段头开关与版本不一致时大声失败。
-  # 判据、代价实测与"什么时候该开"见 docs/71-ring-integrity.md。
+  # 判据、代价实测与"什么时候该开"见 docs/45-ring-integrity.md。
   keel_add_test(ring_integrity_test TIMEOUT 300)
   # 跨进程 Loan：fork + execl，五个用例（基本/半写/SIGKILL/正常退出/写者竞争）。
   keel_add_test(loan_xproc_test TIMEOUT 300)
@@ -309,7 +309,7 @@ if(KEEL_BUILD_TESTS)
 
   # 默认只跑进程内（快，判据是打印出来的 p99）；跨进程模式要显式 --cross N，不注册
   # 进 ctest（scripts/xproc.sh 的 lvis_cross 用例跑的就是它）。
-  # `--cross` 的三态退出码（docs/74-silent-pass.md §5.7）：0 = 量到了（或全部 case
+  # `--cross` 的三态退出码（docs/48-silent-pass.md §5.7）：0 = 量到了（或全部 case
   # 因环境跳过，另打 `[skip] 全部 N 个…`）；1 = 建段/spawn/子进程退出码非 0/0 个
   # 样本/torn > 0；2 = 用法错误，或 `--only` 没匹配到任何 case（一个 case 都没执行）。
   # 以前 `--cross` 是 void + 无条件 return 0，"没跑"和"跑过了"在退出码上没有区别。
@@ -317,20 +317,20 @@ if(KEEL_BUILD_TESTS)
 
   # 相位锁定等待器（include/keel/phase.h）：偏差分布 / 读者 CPU 占用 / 两个退化
   # 边界 / 迟到 / 自校准 / timer_slack 的作用域。约 10 s，--quick 跳过 CPU 窗口。
-  # 判据与决策见 docs/43-phase-lock.md。
+  # 判据与决策见 docs/24-phase-lock.md。
   keel_add_test(phase_test TIMEOUT 300)
 
   # M-LAT-02 重测：唤醒间隔 × 读者模态 × 绑核 × 优先级的参数扫描。
   # ctest 里只跑 smoke（4 组，约 10 s）；全量矩阵手动跑 --plan grid / --plan all
-  # （见 docs/31-latency-criteria.md）。
+  # （见 docs/20-latency-criteria.md）。
   # 结论行 `[summary]` 打印"产生测量 N / [skip] N / [fail] N"；全部 case 都因环境
   # 跳过时打 `[skip] 全部 N 个 case 都因环境跳过` 并 exit 0，任何 case 没跑起来
-  # （读者进程在就绪前退出）则 exit 1（见 docs/74-silent-pass.md）。
+  # （读者进程在就绪前退出）则 exit 1（见 docs/48-silent-pass.md）。
   keel_add_test(lvis_sweep ARGS --plan smoke LABELS "slow;bench" TIMEOUT 900)
 
   # M-LAT-03 / M-LAT-04 / M-LAT-08：跨进程 1 MB 的 L_vis / L_full / E2E 校验。
   # ctest 只跑 smoke（2 个档 × 30 样本）；全量矩阵手动跑 --plan main
-  # （8 个档 × 5 轮 × 500 样本，见 docs/48-lat-1mb.md）。
+  # （8 个档 × 5 轮 × 500 样本，见 docs/27-lat-1mb.md）。
   # 三态退出码：0 = 有效测量，1 = 测量过程失败，3 = N/A（环境不满足，测不出来）。
   # ctest 认 0/非 0，所以 smoke 在 N/A 时打 `[skip]` 并 exit 0——它不阻塞 CI，但日志
   # 里有可 grep 的痕迹；要严格判"测不出来"就走 `--gate`（N/A 一律 exit 3）。
@@ -343,7 +343,7 @@ if(KEEL_BUILD_TESTS)
   # M-JIT-02 / W5 混合负载控制环抖动。ctest 跑 `--gate`：3 轮 × 2 s 的
   # 空载/加载交错，判"加载后 ctrl1k p99 相对空载基线的放大倍数"，而不是绝对
   # 阈值（共享 CI 的绝对抖动没有可比性）；外部负载高、核数不足或空载基线噪声
-  # 大到分辨不了 100 µs 时明确打 `[skip]` 并 exit 0（判据与依据见 docs/57）。
+  # 大到分辨不了 100 µs 时明确打 `[skip]` 并 exit 0（判据与依据见 docs/30）。
   # 正式测量仍是人工跑 `--plan full --seconds 100 --rounds 3`（9 档，约 45 min）。
   keel_add_test(jit_w5 ARGS --gate TIMEOUT 300)
 
@@ -352,7 +352,7 @@ if(KEEL_BUILD_TESTS)
   keel_add_test(context_test)
   # ctx.Call()：部署图里的 ServiceSpec -> Build 期建 ServiceClient/ServiceServer，
   # 运行期按服务名调用。超时来源、clients 权限、尺寸契约与并发槽位见
-  # docs/27-context.md §8、tests/context_call_test.cc 文件头。
+  # docs/17-context.md §8、tests/context_call_test.cc 文件头。
   keel_add_test(context_call_test)
   # 类型化端口层（include/keel/ports.h）：声明即清单、Build 期布局校验、
   # Frame<T> 的归还语义、编译期拒绝的负例（见 ports_test.cc 文件头）。
@@ -361,15 +361,15 @@ if(KEEL_BUILD_TESTS)
   keel_add_test(monitor_test)
   keel_add_test(e2e_test)
   # E2E 帧认证（include/keel/e2e_auth.h）：SipHash-2-4 标签覆盖**整帧**（含 seq），
-  # 补齐 docs/52 F04 的"知道 DataID 且重算 CRC 的伪造帧被接受"。AuthMode::kNone 与
+  # 补齐 docs/29 F04 的"知道 DataID 且重算 CRC 的伪造帧被接受"。AuthMode::kNone 与
   # e2e.h 的输出逐字节相同，所以现有 e2e_test 的 19 个用例与黄金向量不受影响。
-  # 判据、算法选择与实测吞吐见 docs/62-e2e-auth.md。
+  # 判据、算法选择与实测吞吐见 docs/38-e2e-auth.md。
   keel_add_test(e2e_auth_test)
   # 帧认证接到数据面（include/keel/channel.h 的 ChannelOptions::auth）：写端
   # Seal、读端 Verify，无标签/伪造/密钥错误的帧一律丢弃并计数（fail-closed）；
   # 认证模式参与段布局，所以单向开启在 Open/Create 阶段就被点名。F04 伪造帧
   # （DataID 正确 + 重算 CRC + 无密钥）在产品路径上被拒的证据在
-  # ForgedFrameWithValidCrc。判据、决策与性能数字见 docs/72-channel-auth.md。
+  # ForgedFrameWithValidCrc。判据、决策与性能数字见 docs/46-channel-auth.md。
   keel_add_test(channel_auth_test)
   keel_add_test(gap_a_test)
   keel_add_test(gap_b_test)
@@ -391,13 +391,13 @@ if(KEEL_BUILD_TESTS)
   keel_add_test(scheduler_test)
   # 创建期线程属性（栈 / SCHED_FIFO / SCHED_RR 写进 pthread_attr_t）、nice 的
   # 「只在 SCHED_OTHER 有效」、非特权 EPERM 的降级语义、以及映射层到
-  # ScheduleConfig 的落点。判据与实测见 docs/66-sched-attrs.md。
+  # ScheduleConfig 的落点。判据与实测见 docs/42-sched-attrs.md。
   keel_add_test(sched_attr_test)
   # SCHED_DEADLINE（CBS 带宽）：DL 没有 pthread/attr 表达方式（pthread_attr_setdeadline
   # 不存在、setschedpolicy/pthread_setschedparam 都 EINVAL），只能入口期 sched_setattr；
   # 校验 runtime/period 的自洽与内核边界（1024 ns / runtime <= period）、非 root 的
   # EPERM 降级、与 other/fifo 共存、以及部署层的 E_EXECUTOR_DEADLINE* 与单核带宽警告。
-  # 判据与实测见 docs/66-sched-attrs.md §11。
+  # 判据与实测见 docs/42-sched-attrs.md §11。
   keel_add_test(sched_deadline_test)
   keel_add_test(graph_test)
   # 服务调用进依赖图（include/keel/graph.h 的 NodeSpec::calls +
@@ -405,11 +405,11 @@ if(KEEL_BUILD_TESTS)
   # 服务端相位严格更早），所以"A 调 B、B 又通过通道依赖 A"这种真实环在加载期
   # 就能报出来。跨进程分两层：单进程 BuildSchedule 拒绝跨进程服务调用
   # （E_GRAPH_CROSS_PROCESS），deploy::Validate 看整张图、把跨进程服务边也算进
-  # 环检测。判据与规则见 docs/28-graph.md §3.4、§5.1。
+  # 环检测。判据与规则见 docs/18-graph.md §3.4、§5.1。
   keel_add_test(service_graph_test)
   # GraphRunner 的挂起检测 / 健康统计（graph.h 的 GraphRunnerStats + health()）：
   # 稳态计数、300 ms 挂起的外部检出与定位、per_node、统计开关的开销对比、门控
-  # 阶段。判据与设计见 docs/64-runner-health.md。
+  # 阶段。判据与设计见 docs/40-runner-health.md。
   keel_add_test(graph_runner_health_test)
   keel_add_test(config_test)
   # 部署配置的 YAML 子集解析器（include/keel/yaml.h）；与 config_test 是两套
@@ -421,11 +421,11 @@ if(KEEL_BUILD_TESTS)
   # from==to / 重复 (from,to) 都在 Build 期带 YAML 行号拒绝）。测试覆盖：解析出的
   # 5 个行号字段、Validate->Build->Supervisor 的整链（假时钟驱动降级与恢复）、
   # 与 config.h 同一份规则的逐字段等价、以及本层的形状错误。判据见
-  # docs/40-yaml.md §5.6、docs/29-supervisor.md §8.8。
+  # docs/23-yaml.md §5.6、docs/19-supervisor.md §8.8。
   keel_add_test(yaml_degradation_test TIMEOUT 120)
   # 部署 profile（include/keel/profile.h）：同一份图 + 多套部署。覆盖白名单、
   # 覆盖后重新 Validate、审计输出、没有 profiles 块时的向后兼容。
-  # 判据与论证见 docs/60-profiles.md。
+  # 判据与论证见 docs/36-profiles.md。
   keel_add_test(profile_test)
   keel_add_test(metrics_test)
   keel_add_test(param_test)
@@ -439,7 +439,7 @@ if(KEEL_BUILD_TESTS)
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/kidl_test.sh)
   set_tests_properties(kidl PROPERTIES LABELS "fast" TIMEOUT 300)
   # 裸 schema 生成器（tools/gen_idl.cc）的 8 步验收（tests/gen_idl_test.sh，另见
-  # docs/55-kidl.md §7 的对照表）：脚本自己先用 -Wall -Wextra -Werror 编工具、再编
+  # docs/32-kidl.md §7 的对照表）：脚本自己先用 -Wall -Wextra -Werror 编工具、再编
   # 验收程序，所以构建图里没有 `gen_idl` 这个目标——它此前也没有任何门禁调用，只有
   # 人手跑。实测 x86 2.5 s，与 kidl 同量级。
   add_test(NAME gen_idl
@@ -456,7 +456,7 @@ if(KEEL_BUILD_TESTS)
   keel_add_test(supervisor_config_test)
   keel_add_test(recorder_test)
   # 录制回放的"回放"一半（include/keel/recorder.h 的 Player 定时回放模式）：
-  # 时序/倍速/重基/损坏文件/端到端 E2E。判据与实测数字见 docs/67-replay.md。
+  # 时序/倍速/重基/损坏文件/端到端 E2E。判据与实测数字见 docs/43-replay.md。
   keel_add_test(replay_test TIMEOUT 300)
   keel_add_test(gateway_test)
   # 通道 ↔ CDR 的最小闭环（include/keel/gateway_cdr.h）：三尺寸关系、bool /
@@ -466,12 +466,12 @@ if(KEEL_BUILD_TESTS)
   # RTPS 线格式的最小子集（include/keel/rtps.h）：20 B Header + DATA 子消息 +
   # 4 B 封装头。逐字节黄金帧（LE / BE）、round-trip、截断与畸形帧、4 字节
   # 补齐、octetsToNextHeader=0 的大载荷，以及 CdrBridge -> RTPS -> CdrBridge
-  # 的串联。逐字段规范对照与不确定项见 docs/76-rtps.md。
+  # 的串联。逐字段规范对照与不确定项见 docs/49-rtps.md。
   keel_add_test(rtps_test)
   keel_add_test(clock_test TIMEOUT 300)
   # 时钟健康度（include/keel/clock_health.h）：ClockMonitor 的消费者。覆盖
   # 墙钟跳变 / 单调钟停摆 / 监控饿死 / NTP slew 不误报 / ReportTo 降级 /
-  # F08 融合停摆不再静默。判据与决策见 docs/63-clock-health.md。
+  # F08 融合停摆不再静默。判据与决策见 docs/39-clock-health.md。
   keel_add_test(clock_health_test)
   keel_add_test(let_test)
   keel_add_test(datapath_harden_test)
@@ -500,32 +500,32 @@ if(KEEL_BUILD_TESTS)
   # 线格式 v1 -> v2（头部仍是 32 B，24..32 B 从 sent_ns 改成 type_hash）、
   # 同尺寸不同布局（Pose / PoseSwapped 都是 32 B）在加载期与运行期各挡一次、
   # 旧图（不带类型）行为不变、v1/v2 混跑得到明确错误而不是静默错配。
-  # 判据与决策见 docs/65-service-type.md。
+  # 判据与决策见 docs/41-service-type.md。
   keel_add_test(service_type_test TIMEOUT 300)
   keel_add_test(merger_test)
-  # Merger 的设计边界（docs/68-merger.md）：3 路时间戳偏移、窗口边界（== 窗口 /
+  # Merger 的设计边界（docs/44-merger.md）：3 路时间戳偏移、窗口边界（== 窗口 /
   # +1 ns / 0）、掉队写者与超期、时间戳倒退、fork 双进程、3 线程并发、depth=1 的
   # 撕裂输入、单路退化。约 0.5 s（含 100 ms 掉队与 300 ms 并发压测）。
   keel_add_test(merger_deep_test)
   keel_add_test(fault_test)
   # 故障注入矩阵 F01–F10（tests/fault_matrix_test.cc）：每条故障都回答"怎么注入 /
-  # 多久发现 / 发现了什么 / 有没有静默损坏"，判据与实测数字见 docs/52-fault-matrix.md。
+  # 多久发现 / 发现了什么 / 有没有静默损坏"，判据与实测数字见 docs/29-fault-matrix.md。
   # 含真实子进程（fork + execl /proc/self/exe）、SIGSTOP 冻结、SIGKILL、参数扫描与
   # 1% 丢帧统计，全量约 20 s，--quick 跳过长时间挂起与分区用例。
   # 环境分辨不出的判据（F09 的计时门槛）打 `[skip]` 并在汇总里单独列出"跳过了
   # 哪些、为什么"，结论行写 N skipped；`--only` 没匹配到用例 → exit 2（什么都没跑
-  # 不能算通过）。见 docs/74-silent-pass.md。
+  # 不能算通过）。见 docs/48-silent-pass.md。
   keel_add_test(fault_matrix_test TIMEOUT 900 LABELS "slow;fault")
   keel_add_test(rt_test)
   # 执行器（绑核 / 调度策略 / 线程栈）：deploy::ExecutorSpec 的两层校验
   # （Validate 静态 / BuildExecutorPlan 运行期）、ExecutorSpec -> ScheduleConfig
   # 的映射（include/keel/executor_plan.h），以及 Scheduler 真的把线程绑到核上的
-  # 端到端验收。判据与字段决策见 docs/59-deploy-cores.md。
+  # 端到端验收。判据与字段决策见 docs/35-deploy-cores.md。
   keel_add_test(deploy_cores_test)
   # keel-run 的端到端验收（tests/keel_run_test.sh，跑的是下面的 keel-run 目标）：
   # --print-plan 的线程数/核绑定/周期、真跑 2 秒的 source==sink 帧数、--profile 换
   # 计划的差异、非法配置 3 / 缺实现 4 / --require-e2e 不一致 5、SIGINT 优雅退出与
-  # /dev/shm 无残留。判据与实测证据见 docs/61-keel-run.md。
+  # /dev/shm 无残留。判据与实测证据见 docs/37-keel-run.md。
   add_test(NAME keel_run
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/keel_run_test.sh ${CMAKE_CURRENT_BINARY_DIR})
   set_tests_properties(keel_run PROPERTIES LABELS "fast" TIMEOUT 300)
@@ -533,7 +533,7 @@ if(KEEL_BUILD_TESTS)
   # graph 六条子命令真跑一遍，外加退出码契约（0 成功 / 1 策略性失败 / 2 用法 /
   # 3 配置不合法 / 4 数据损坏 / 5 IO）与 --json 结构断言。它是**唯一**断言 keel-cli
   # 行为的测试，此前只靠人手跑，于是两条写错的断言（doctor 的两行输出、mermaid 的
-  # circle vs double-circle）红了很久没人发现（docs/75-audit-orphans.md §5.2）。
+  # circle vs double-circle）红了很久没人发现（docs/00-index.md §5.2）。
   # 脚本现场编译夹具 tests/cli_fixture.cc（刻意不进 CMake：夹具不是产品），只要求
   # 构建目录里已经有 keel-cli 与 libkeel_pal.a；x86 实测 ~12 s。
   add_test(NAME cli_test
@@ -591,10 +591,10 @@ if(KEEL_BUILD_TESTS)
   keel_add_test(fuzz_config LABELS "slow;fuzz" TIMEOUT 900)
   keel_add_test(fuzz_recorder TIMEOUT 900 ARGS --iters 50000 LABELS "slow;fuzz")
   # yaml 解析器是逐字节手写的解析器：cap 掉 deep-key-nest 的 O(levels²) 构造后
-  # 50000 次约 15 s（约 3.3k 次/秒，见 docs/57 §2.4），ctest 里保持与
+  # 50000 次约 15 s（约 3.3k 次/秒，见 docs/30 §2.4），ctest 里保持与
   # fuzz_recorder 相同的迭代数。
   # 自检种子 24 已定案为"测试装置用 const char* 存种子、在 NUL 处截断"，不是
-  # 解析器放行控制字节；修复与证据见 docs/57 §2。
+  # 解析器放行控制字节；修复与证据见 docs/30 §2。
   keel_add_test(fuzz_yaml TIMEOUT 900 ARGS --iters 50000 LABELS "slow;fuzz")
 
   # 打印注册总数，方便确认 configure 真的枚举到了测试。

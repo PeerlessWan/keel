@@ -6,7 +6,7 @@
 # ------------------
 # ctest 把跨进程用例和进程内用例混在一个列表里，看不到"跨进程"这一层的健康度。
 # 更要紧的是：TSan 的影子内存是进程内的，对 /dev/shm 里**另一个进程**的写完全
-# 看不见（见 docs/30-sanitizers.md、docs/54-xproc.md），而数据面整个是跨进程的
+# 看不见（见 docs/47-sanitizers.md、docs/31-xproc.md），而数据面整个是跨进程的
 # ——所以跨进程 seqlock 的内存序正确性没有任何自动化验证。这个脚本是那层验证
 # 的入口：
 #
@@ -41,7 +41,7 @@
 # loan_xproc_test / discovery_test / service_test / borrow_shm_test / shm_ring_test
 # / shm_rtt_test 各一次，且没有 lvis --cross、pipeline_ipc、没有重复与泄漏检查）。
 # ctest 仍然保留：它是"每次提交都跑"的快门禁，本脚本是"要看跨进程这一层到底
-# 稳不稳"时的标准入口。接进 gate.sh 的方式见 docs/54-xproc.md §5。
+# 稳不稳"时的标准入口。接进 gate.sh 的方式见 docs/31-xproc.md §5。
 # =============================================================================
 
 set -uo pipefail
@@ -374,7 +374,7 @@ classify() {
     fi
     # 退出码是权威判据：**先**看 rc，**再**看 `[skip]` 标记。原来的顺序相反，
     # 于是"打了行首 [skip] 却以非 0 退出"的用例会被判成 SKIP（假绿）——那正是
-    # 本套件与 docs/74-silent-pass.md 要消灭的"没跑却报通过"。合法的跳过一律
+    # 本套件与 docs/48-silent-pass.md 要消灭的"没跑却报通过"。合法的跳过一律
     # exit 0，所以这个顺序不会把真正的 skip 判红。
     if [ "${rc}" -ne 0 ]; then
         echo FAIL

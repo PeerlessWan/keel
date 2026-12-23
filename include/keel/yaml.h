@@ -61,7 +61,7 @@
 //           - from: normal
 //             to: degraded
 //             confirm_ms: 50
-//             actions: [reduce_rate]  # 今天只能 1 个动作（§5.6、docs/29 §8.9）
+//             actions: [reduce_rate]  # 今天只能 1 个动作（§5.6、docs/19 §8.9）
 //         recovery:                 # 可选：恢复规则，动作由应用在级别回调里执行
 //           from: safe_stop
 //           to: normal
@@ -284,7 +284,7 @@ struct Deployment {
     ///
     /// 为什么解析器只把它读成"原始形态"、不在这里解释：override 的键是
     /// `<组件名>.<字段>`，而"哪些字段允许被 profile 覆盖"是**部署策略**
-    /// （白名单与其论证见 profile.h 文件头、docs/60-profiles.md §3），不是
+    /// （白名单与其论证见 profile.h 文件头、docs/36-profiles.md §3），不是
     /// YAML 语法。这层与 profile.h 的分工是「语法/形状」对「语义/策略」：
     /// 这里负责把值、类型与行列号原样留下，覆盖、审计与重新校验在 profile.h。
     std::vector<ProfileSpec> profiles;
@@ -803,7 +803,7 @@ private:
                 line.indent = rest_column - 1;
                 // 这里必须扣一层 depth：`- - - ...` 是每层一个列表容器，如果原样
                 // 传 depth，ParseBlock -> ParseSequence 会无限递归（单行 64 KiB
-                // 的 "- " 串就能栈溢出，见 docs/57 §2.3）。
+                // 的 "- " 串就能栈溢出，见 docs/30 §2.3）。
                 if (StartsDash(rest)) {
                     node.items.push_back(ParseBlock(line.indent, depth - 1));
                 } else {
@@ -1638,7 +1638,7 @@ public:
                 Error(line, column,
                       "顶层键 " + Quote(key) +
                           " 是设计稿（docs/01-architecture.md §5.3）的字段，当前 GraphSpec "
-                          "没有对应结构，YAML 层不静默忽略；见 docs/40-yaml.md §6");
+                          "没有对应结构，YAML 层不静默忽略；见 docs/23-yaml.md §6");
             } else {
                 Error(line, column,
                       "未知的顶层键 " + Quote(key) +
@@ -1768,7 +1768,7 @@ private:
                     healthy = false;
                 }
             }
-            // 帧认证：YAML 只声明**模式**，密钥永不进 YAML（docs/62 §4 的结构性决定）。
+            // 帧认证：YAML 只声明**模式**，密钥永不进 YAML（docs/38 §4 的结构性决定）。
             // 声明了 mac32/mac64 却没在装配层注入 16 B 密钥时，`Context::Build` 失败
             // （E_CONTEXT_AUTH_KEY_MISSING），不是静默降级成 none（context.h §2）。
             if (const Node* auth = FindMember(item, "auth"); auth != nullptr) {
@@ -2065,7 +2065,7 @@ private:
     /// （budget.h）与内存池校验（E_POOL_TOO_SMALL）都按这批派生段算账；没有服务
     /// 声明时 `Context::Build` 也不会建服务端/客户端，`ctx.Call()` 直接不可用。
     /// 也就是说：图能写服务之前，"同一份图驱动一个真进程"这条链上永远缺一段——
-    /// 这正是本块被补上的原因（见 docs/61-keel-run.md §2.1）。
+    /// 这正是本块被补上的原因（见 docs/37-keel-run.md §2.1）。
     ///
     /// 文件格式（每个字段都可选，只有 `name` 必填）：
     ///
@@ -2303,7 +2303,7 @@ private:
     ///   2. 其它 policy 声明了非 0 带宽 —— 矛盾配置，与 `E_EXECUTOR_DEADLINE_CONFLICT`
     ///      同一条约定：写了就必须生效，不能静默丢弃；
     ///   3. `runtime > period` 或 `runtime < 1024 ns` —— 内核的固定规则，实测边界
-    ///      见 docs/66-sched-attrs.md §11.2。
+    ///      见 docs/42-sched-attrs.md §11.2。
     ///
     /// period 的区间（默认 100 µs .. 4 s）**不在这里判**：那是宿主 sysctl，写死在
     /// 静态层会把调过 sysctl 的机器误拒（deployment.h 的两层校验约定），由 Build 期的
@@ -2522,7 +2522,7 @@ private:
         if (node.kind != NodeKind::kMapping) {
             Error(node.line, node.column,
                   "\"profiles\" 期望映射（profile 名: {executor, overrides}），实际是" +
-                      DescribeNode(node) + "；写法见 docs/60-profiles.md §2");
+                      DescribeNode(node) + "；写法见 docs/36-profiles.md §2");
             return;
         }
         for (size_t index = 0; index < node.keys.size(); ++index) {
@@ -2633,12 +2633,12 @@ private:
     /// 第一条 `to` 匹配的规则），而 `supcfg::Validate` 拒绝同一条 `(from, to)` 的
     /// 第二条规则。所以"同一级跑两个动作"只能由应用注册**一个**组合动作来实现；
     /// 列表形状保留下来，是为了将来引擎支持动作序列时语法不用改
-    /// （论证见 docs/29-supervisor.md §8.9）。
+    /// （论证见 docs/19-supervisor.md §8.9）。
     ///
     /// 本层只判**形状**（列表/映射/标量类型、键是否齐备、动作是不是只有一个）：
     /// 级别名是否合法、动作是否已注册、`(from,to)` 是否重复、`hold_ms` 是否与
     /// `Supervisor::Options::recovery_hold_ns` 矛盾，全部由 `supcfg::Validate` /
-    /// `Build` 在 Build 期判（docs/40-yaml.md §5.6、docs/29-supervisor.md §8.8）。
+    /// `Build` 在 Build 期判（docs/23-yaml.md §5.6、docs/19-supervisor.md §8.8）。
     void MapTransport(const Node& node) {
         auto apply = [&](const std::string& kind) {
             if (kind == "shm") {
@@ -2737,7 +2737,7 @@ private:
         if (node.kind != NodeKind::kSequence) {
             Error(node.line, node.column,
                   "\"degradations\" 期望列表（每个元素形如 - trigger: ...），实际是" +
-                      DescribeNode(node) + "；写法见 docs/40-yaml.md §5.6");
+                      DescribeNode(node) + "；写法见 docs/23-yaml.md §5.6");
             return;
         }
         for (size_t index = 0; index < node.items.size(); ++index) {
@@ -2899,7 +2899,7 @@ private:
                       "第一条 to 最大的规则，ActionForLevel 取第一条 to 匹配的规则），而且 "
                       "supcfg::Validate 拒绝同一条 (from, to) 的第二条规则；要同时做两件事，"
                       "请在代码里注册一个组合动作（例如 safe_stop_and_notify 内部先停车再通知），"
-                      "这里引用它。见 docs/29-supervisor.md §8.9");
+                      "这里引用它。见 docs/19-supervisor.md §8.9");
             return false;
         }
         *line = actions->items[0].line;

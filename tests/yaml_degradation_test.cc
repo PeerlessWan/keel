@@ -21,7 +21,7 @@
 // 时间：Build 出来的 Supervisor 用注入的假时钟驱动（Options::now），确认窗与静默期
 // 都可以精确推进，跑起来是毫秒级。动作在 Supervisor 自己的线程里跑，所以每个用例
 // 都用 WaitForActions() 等它真的返回，再 Tick 回收结果——与 supervisor_config_test
-// 同一条约定（见 docs/73-sanitizers-round2.md §6.8）。
+// 同一条约定（见 docs/47-sanitizers.md §6.8）。
 //
 // 退出码 0 表示全部通过。
 
@@ -310,7 +310,7 @@ void TestChainToSupervisor() {
     std::atomic<uint64_t> stop{0};
     std::atomic<uint64_t> resume{0};
     const ActionTable actions = ChainActions(&reduce, &stop, &resume);
-    // 静默期与 YAML 的 hold_ms 相等：这是文档推荐的接法（见 docs/40-yaml.md §5.6）。
+    // 静默期与 YAML 的 hold_ms 相等：这是文档推荐的接法（见 docs/23-yaml.md §5.6）。
     const Supervisor::Options options = FastOptions(500ull * 1000 * 1000);
 
     // Validate：3 条声明 -> 2 条降级规则（下发给 Supervisor）+ 1 条恢复规则。
@@ -329,7 +329,7 @@ void TestChainToSupervisor() {
     CHECK(!validated.rules[0].is_recovery());
     CHECK(validated.rules[2].is_recovery());
 
-    // Build：Supervisor 收到 2 条规则 + 1 个触发源（恢复规则不下发，见 docs/29 §4.3）。
+    // Build：Supervisor 收到 2 条规则 + 1 个触发源（恢复规则不下发，见 docs/19 §4.3）。
     g_now_ns.store(1'000'000);
     const Result built = keel::supcfg::Build(parsed.deployment.degradations, actions, {}, options);
     CHECK(built.ok);

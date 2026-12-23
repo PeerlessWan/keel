@@ -4,7 +4,7 @@
 //   - 编译期：Ring 不可拷贝
 //   - 并发：多读者广播，载荷与序号必须始终一致（撕裂检测的端到端验证）
 //
-// 用例命名与 docs/19-test-matrix.md 的 L1/L2 对应，T-U-RING-xxx。
+// 用例命名与 docs/14-test-matrix.md 的 L1/L2 对应，T-U-RING-xxx。
 
 #include "keel/dp/ring.h"
 

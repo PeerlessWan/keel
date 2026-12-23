@@ -6,7 +6,7 @@
 // =====================================================================
 // 为什么需要这一层（不是"又一个 sleep 封装"）
 // =====================================================================
-// docs/31 的实测把"读者怎么被叫醒"拆成了三种模态，同一台机器上 p99 差 120×：
+// docs/20 的实测把"读者怎么被叫醒"拆成了三种模态，同一台机器上 p99 差 120×：
 //
 //   纯自旋            p99 0.52 µs，读者 CPU 100%
 //   阻塞唤醒（futex） p99 28.6 µs，读者 CPU 1.0%      ← 唤醒时刻由内核决定
@@ -17,7 +17,7 @@
 // 只要醒得比到达早，那几微秒的唤醒延迟就落在自旋窗里，与 p99 无关。
 //
 // 代价是**必须知道周期**——这把它从"通用中间件"限制成"周期性控制环"的读者
-// 模态（docs/31 §6.1 的 M-LAT-02-P）。事件驱动、变周期的通道用不了它，应继续
+// 模态（docs/20 §6.1 的 M-LAT-02-P）。事件驱动、变周期的通道用不了它，应继续
 // 用阻塞唤醒（keel::pal::Notifier）。
 //
 // =====================================================================
@@ -26,7 +26,7 @@
 // 1. **时间轴**：deadline 是 CLOCK_MONOTONIC 纳秒。Linux 上它和
 //    std::chrono::steady_clock 是同一条轴（libstdc++ 就是这么映射的），也就是
 //    executor.h 的 detail::SteadyNs() / keel::Clock。**两个 API 的截止时刻可以
-//    直接互换**，见 docs/43 §7。
+//    直接互换**，见 docs/24 §7。
 //
 // 2. **边界**：head_ns == 0 表示"不睡"（纯自旋）；spin_ns == 0 表示"不旋"
 //    （纯 clock_nanosleep）。两个都 0 时不睡不旋，立即返回。这三个退化形态是
@@ -63,7 +63,7 @@
 // =====================================================================
 // 一个 PhaseLock 归一个线程所有：它保存校准窗口与上一条截止时刻，不是线程安全
 // 的。timer_slack 是 per-task 属性，所以构造与析构必须在同一线程——跨线程析构
-// 时**不**恢复 slack（宁可不恢复，也不去改另一个线程的属性），见 docs/43 §4。
+// 时**不**恢复 slack（宁可不恢复，也不去改另一个线程的属性），见 docs/24 §4。
 //
 // =====================================================================
 // 本模块**不**做什么（边界）
@@ -156,7 +156,7 @@ inline int64_t Deviation(uint64_t now_ns, uint64_t deadline_ns) {
 //
 // PR_GET_TIMERSLACK / PR_SET_TIMERSLACK 是 per-task 属性，不是全局开关，但
 // **会被 fork / 新线程继承**，所以它的作用是"本线程 + 之后创建的所有子任务"。
-// 这正是 docs/31 §3 记录的那个坑：一次忘记恢复，后面所有 case 都悄悄变成 1 ns。
+// 这正是 docs/20 §3 记录的那个坑：一次忘记恢复，后面所有 case 都悄悄变成 1 ns。
 
 /// 当前线程 id（与 pthread_t 不同，Linux 的 tid 就是内核调度实体）。
 inline long CurrentThreadId() {
@@ -219,7 +219,7 @@ inline bool WriteTimerSlackNs(uint64_t ns, int* error) {
 ///
 /// **head 与 spin 的关系**：head 是"落在截止之前的那一段"，spin 是整个醒着
 /// 预算。EffectiveHead 保证 head ≤ spin，所以 spin − head 就是**截止之后的
-/// 抖动余量**——生产者晚到多久还愿意等。docs/31 里 `budget` 参数等价于
+/// 抖动余量**——生产者晚到多久还愿意等。docs/20 里 `budget` 参数等价于
 /// `head = budget/2, spin = budget`（到达前后各 budget/2）。
 ///
 /// 唤醒过冲（醒来时刻 - 请求时刻）是自校准的输入：它只取决于定时器 + 调度器，
@@ -231,7 +231,7 @@ public:
         /// 0 = 不睡（纯自旋退化形态）。
         ///
         /// 默认 200 µs 只是**初值**：auto_calibrate 打开后会被实测过冲修正
-        /// （docs/31 §5.8 的公式 head > timer_slack + 唤醒 p99）。
+        /// （docs/20 §5.8 的公式 head > timer_slack + 唤醒 p99）。
         uint64_t head_ns = 200000;
 
         /// 自旋上限，同时也是 head 的上界。0 = 不自旋（纯 clock_nanosleep）。
@@ -239,22 +239,22 @@ public:
         /// 对**无谓词**版本，自旋止于截止：`spin_ns` 只是保证"提前量不会被
         /// 浪费在睡着的时候"。对**有谓词**版本，自旋从醒来一直持续到
         /// `醒来 + spin_ns`，可以跨过截止——`spin_ns - head_ns` 就是留给
-        /// "生产者晚到"的抖动余量（docs/31 的 budget/2 前后各半）。
+        /// "生产者晚到"的抖动余量（docs/20 的 budget/2 前后各半）。
         ///
         /// 它同时是 head 的上界：head > spin 会变成 sleep→spin→sleep，中途再
         /// 睡一次要付完整的定时器过冲，等于把相位锁定做成负优化。
         uint64_t spin_ns = 200000;
 
         /// 0 = **不动**进程/线程的 PR_SET_TIMERSLACK（默认）。
-        /// 非 0 = 构造时设为该值、析构时恢复旧值（推荐 1，见 docs/43 §4）。
+        /// 非 0 = 构造时设为该值、析构时恢复旧值（推荐 1，见 docs/24 §4）。
         ///
         /// 为什么默认不动：50 µs 的默认 slack **不影响相位锁定的延迟**（head
-        /// 会把它吸收掉，docs/31 §5.1 的 p99 0.58 µs 就是默认 slack 下测的），
+        /// 会把它吸收掉，docs/20 §5.1 的 p99 0.58 µs 就是默认 slack 下测的），
         /// 只影响 CPU；而它是 per-task 且被 fork/新线程继承的，库不该替整个
         /// 进程做这个决定。
         uint64_t timer_slack_ns = 0;
 
-        /// 用实测唤醒过冲的 p99 × 2 修正 head（见 docs/43 §5）。
+        /// 用实测唤醒过冲的 p99 × 2 修正 head（见 docs/24 §5）。
         bool auto_calibrate = true;
 
         /// 自校准的下界/上界。head 另外还会被"半个周期"夹紧（周期由相邻两次
@@ -273,7 +273,7 @@ public:
         /// "没能在截止前醒来"的次数：进来时已过期，或睡醒时已过截止。
         uint64_t late_waits = 0;
 
-        // ---- 以下为诊断扩展（docs/43 §6 的判据要用） ----
+        // ---- 以下为诊断扩展（docs/24 §6 的判据要用） ----
         /// 自旋预算用完仍未到截止的次数（随后无谓词版本会补睡）。
         uint64_t spin_capped = 0;
         /// 返回偏差 > spin_ns 的次数 = "这一拍已经拖尾到自旋预算之外"。
@@ -516,7 +516,7 @@ inline void PhaseLock::MaybeRecalibrate() {
     const uint64_t p99 = *nth;
 
     // head = 2 × p99：p99 只保证 99% 的唤醒落在 head 之内，留一倍余量买那 1%
-    // 的尾部；再宽就是白烧 CPU（spin 时长 ≈ head − 实际过冲，见 docs/43 §5）。
+    // 的尾部；再宽就是白烧 CPU（spin 时长 ≈ head − 实际过冲，见 docs/24 §5）。
     head_ns_ = std::max(cfg_.min_head_ns, std::min(cfg_.max_head_ns, DoubleSaturated(p99)));
     stats_.wake_p99_ns = p99;
     ++stats_.calibrations;
@@ -639,4 +639,4 @@ int64_t PhaseLock::WaitImpl(uint64_t absolute_deadline_ns, Ready&& ready) {
 
 // 使用方提醒：<keel/phase.h> 是纯头文件，不依赖 keel_pal，可以直接 include。
 // 但它的 deadline 与 <keel/executor.h> 的节拍是同一条时间轴（CLOCK_MONOTONIC），
-// 两个 API 可以混用；分工见 docs/43-phase-lock.md §7。
+// 两个 API 可以混用；分工见 docs/24-phase-lock.md §7。

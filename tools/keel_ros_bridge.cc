@@ -615,7 +615,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (!self_test) {
-        std::fputs("keel-ros-bridge: 传 --self-test，或同时给 --routes 与 --reflect。对打见 docs/80-interop.md\n",
+        std::fputs("keel-ros-bridge: 传 --self-test，或同时给 --routes 与 --reflect。对打见 docs/51-interop.md\n",
                    stderr);
         return 2;
     }

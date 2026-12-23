@@ -1,7 +1,7 @@
 // Keel 时钟健康度（include/keel/clock_health.h）的测试。
 //
-// 规格与缺陷：docs/52-fault-matrix.md F08 / D-F08-1（ClockMonitor 能检测，但产品
-// 代码里没有消费者）。设计说明见 docs/63-clock-health.md。
+// 规格与缺陷：docs/29-fault-matrix.md F08 / D-F08-1（ClockMonitor 能检测，但产品
+// 代码里没有消费者）。设计说明见 docs/39-clock-health.md。
 //
 // 覆盖：
 //   1. 正常时钟：首次 Tick 前是 kUncertain，之后一直 kOk

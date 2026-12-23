@@ -292,7 +292,7 @@ Keel 有两套部署配置格式，**产出同一个 `deploy::GraphSpec`**：
 
 | 后缀 | 解析器 | 语法 | 文档 |
 | --- | --- | --- | --- |
-| `.yaml` / `.yml` | `keel::yaml`（`ParseDeployment`） | YAML 子集 | [docs/40](../docs/40-yaml.md) |
+| `.yaml` / `.yml` | `keel::yaml`（`ParseDeployment`） | YAML 子集 | [docs/23](../docs/23-yaml.md) |
 | 其余（`.conf`、`.txt`、无后缀…） | `keel::config`（`ParseFile`） | 行式 DSL | [`include/keel/config.h`](../include/keel/config.h) 文件头 |
 
 这条规则是**按后缀**、不看内容：嗅探的失败模式不是"报错"，而是"用一个不认识这种
@@ -312,7 +312,7 @@ version"，看起来像配置写错了）。后缀是用户显式声明过的意
 
 这一项判 **⚠️ 而不是 ❌**，也不影响退出码。理由：声明了认证**不等于配置错了**
 ——正确的部署一定声明它；真正缺的那一半是"密钥有没有接上"，而 keel-cli 这一侧
-**没有任何可读来源**（密钥永远不在部署图里，见 [docs/62](../docs/62-e2e-auth.md) §4）。
+**没有任何可读来源**（密钥永远不在部署图里，见 [docs/38](../docs/38-e2e-auth.md) §4）。
 所以它只报告两件事：
 
 ```text

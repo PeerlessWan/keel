@@ -9,7 +9,7 @@
 //   BuildSchedule 校验（引用 / 环 / 周期 / 跨进程）→ 分相位 + 深度
 //   GraphRunner   按相位驱动 Component（单线程静态循环执行器）
 //
-// 三条决策（推导、反例与实测输出见 docs/28-graph.md）：
+// 三条决策（推导、反例与实测输出见 docs/18-graph.md）：
 //
 //   1. 相位 = 最长路径深度。Kahn 分层得到的层号恰好是"1 + 前驱最大层号"，
 //      也就是关键路径下界：任何满足"每条边跨相位"的划分都至少需要这么多层，
@@ -53,7 +53,7 @@
 //      但相位顺序**给不了"响应在同一拍返回"**：单线程执行器里调用方阻塞时服务端
 //      不可能被调度，响应只能来自 tick 之外的线程（service.h 的 Poll 由应用或
 //      runtime.h 的 poll 线程驱动）。相位顺序唯一能保证的是"服务端本拍的**状态
-//      更新**发生在调用之前"。这条边界写在 docs/28-graph.md §3.4，不要读成"同拍
+//      更新**发生在调用之前"。这条边界写在 docs/18-graph.md §3.4，不要读成"同拍
 //      完成"。
 //
 // 未实现（明确记录，不假装有）：
@@ -62,19 +62,19 @@
 //     而屏障的唤醒延迟本身就是抖动源。
 //   - 跨进程环检测。只看得到本进程的子图：A(本地) → B(远端) → A(本地) 这种环
 //     在本地看不出来，必须由能同时看到两个进程的一方检查——deploy::Validate 就是
-//     这一方（它看整张图，跨进程服务边也入图，见 docs/28-graph.md §3.4）。远端
+//     这一方（它看整张图，跨进程服务边也入图，见 docs/18-graph.md §3.4）。远端
 //     节点的 after 只做名字存在性校验，不参与本地的相位/周期/环检查。
 //   - 跨进程服务调用。Call() 是阻塞的，本地相位排不到远端节点，也没有"等一个
 //     响应"的通道可以门控，所以 calls 指向远端节点一律拒绝（两种 CrossProcessMode
 //     都一样）。跨进程的请求/响应请用异步通道对表达：本拍发、下一拍读。
 //   - 门控等待函数本身。它要用 Subscriber / pal::Notifier，属于数据面；
-//     docs/28-graph.md §6 给了配方，这里只留钩子。
+//     docs/18-graph.md §6 给了配方，这里只留钩子。
 //   - 门控失败只跳过 consumer 自己，不向下游传播"上游这一拍没跑"。相位顺序
 //     保证的是"跑了就一定在前"，不是"这一拍一定跑了"；下游拿到的可能是上一
 //     帧的数据，这个策略属于应用（见 GateWaitFn 的返回值语义）。
 //   - 截止期惩罚、超期策略、运行期拓扑变更。本文件只做**观测**
 //     （GraphRunnerStats 与 health()）：超期只计数，不降级/重启/重排；把观测
-//     变成动作是 Watchdog / Supervisor / launch 层的事，见 docs/64-runner-health.md。
+//     变成动作是 Watchdog / Supervisor / launch 层的事，见 docs/40-runner-health.md。
 
 #pragma once
 
@@ -1122,7 +1122,7 @@ using GateWaitFn = std::function<bool(const Gate& gate, uint64_t deadline_ns)>;
 /// 与 Scheduler 的关系：Scheduler 一个组件一个线程，没有顺序；GraphRunner
 /// 一个线程按相位顺序跑，换来"上游先完成"这条保证。两者驱动的是同一个
 /// Component 接口，同一批组件可以在两种模式下切换（但顺序保证不同，这点必须
-/// 明确，见 docs/28-graph.md §7）。
+/// 明确，见 docs/18-graph.md §7）。
 class GraphRunner {
 public:
     /// components 按**本地节点下标升序**一一对应（跨进程节点不占位，调用方也
@@ -1381,7 +1381,7 @@ inline bool GraphRunner::Tick(uint64_t deadline_ns) {
     const uint64_t tick_start = detail::SteadyNs();
     // 心跳只复用本函数**已经**取过的时钟：tick_start 与每步的 started/step_ns。
     // 进入相位、门控等待前后都不再调 clock_gettime，所以接入健康统计没有新增
-    // 系统调用（开销只剩几个 relaxed store，见 docs/64-runner-health.md §6）。
+    // 系统调用（开销只剩几个 relaxed store，见 docs/40-runner-health.md §6）。
     uint64_t heartbeat = tick_start;
     size_t phase_index = 0;
     if (stats_enabled_) {

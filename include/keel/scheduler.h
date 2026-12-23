@@ -23,7 +23,7 @@
 //     <pthread.h> 里没有声明），pthread_attr_setschedpolicy(SCHED_DEADLINE) 与
 //     pthread_setschedparam(SCHED_DEADLINE) 都是 EINVAL。所以 DL 只能在**线程入口**
 //     用 sched_setattr 落地；它仍然是线程做的第一件事（早于绑核之外的任何用户
-//     代码，更早于第一次 Step()）。代价见 docs/66-sched-attrs.md §11：DL 线程出生
+//     代码，更早于第一次 Step()）。代价见 docs/42-sched-attrs.md §11：DL 线程出生
 //     时是 SCHED_OTHER，`priority_at_create` 恒为 false、`create_error` 恒为 0
 //     （attr 里不带策略，pthread_create 不会 EPERM），降级的证据改由
 //     `priority_error`（EPERM / EBUSY）与 `deadline_*` 回读给出。
@@ -44,13 +44,13 @@
 // sched_rr_timeslice_ms（默认 100 ms，`/proc/sys/kernel/sched_rr_timeslice_ms`）
 // 在**同优先级**的线程之间轮转，FIFO 一直跑到阻塞或被更高优先级抢占。1 kHz
 // 控制环每个周期只占几百 µs 就主动睡眠，时间片轮转几乎不会触发；真正需要 RR 的
-// 是"同优先级、可能长时间不让出 CPU"的 RT 线程。建议（详见 docs/66-sched-attrs.md
+// 是"同优先级、可能长时间不让出 CPU"的 RT 线程。建议（详见 docs/42-sched-attrs.md
 // §3）：控制环用 FIFO + 每优先级一条线程 + 独占核；RR 保留是为了如实表达既有
 // 部署声明，不是因为它在 1 kHz 环上有优势。
 //
 // SCHED_DEADLINE 才是"既不饿死、又有截止时间"的正确工具：内核按 CBS（constant
 // bandwidth server）保证每个实体拿到 runtime/period 比例的 CPU，超了会被推到下一个
-// 周期而不是把别人饿死。适用面与代价见 docs/66 §11（结论：1 kHz 周期环只有在
+// 周期而不是把别人饿死。适用面与代价见 docs/42 §11（结论：1 kHz 周期环只有在
 // "多个环路共用一核、需要带宽隔离"时才真正需要它；已经独占核 + FIFO 的回路换 DL
 // 不会更快）。本仓库支持的形状是**隐式 deadline（deadline = period）、每线程一个
 // DL 实体**；不支持 deadline < period、GRUB、以及加载期的带宽总和推导（分母是
@@ -200,7 +200,7 @@ inline int NativePolicy(SchedPolicy policy) {
 ///     `policy=kDeadline` 的整个 DL 落地（sched_setattr），以及创建期降级后的补救
 ///     （非特权进程的 EPERM）。栈与 fifo/rr 的调度策略无法在运行期补救，这也是
 ///     它们必须走创建期的原因；DL 相反——它**只能**在运行期落地（见文件头与
-///     docs/66 §11）。
+///     docs/42 §11）。
 struct ScheduleConfig {
     std::string name;                         // 统计名；同时写入组件
     double rate_hz = 1000.0;                  // 固定节拍
@@ -263,7 +263,7 @@ struct ScheduleConfig {
 /// **单条配置的带宽之和不在这一层判**：Linux 的准入分母是 root domain 的
 /// 0.95 × CPU 数（`sched_rt_runtime_us / sched_rt_period_us`），还包含会话外其它
 /// 进程已占的 DL 带宽——那是宿主事实，静态校验拿不到。运行期由内核给出 EBUSY，
-/// 记进 stats().priority_error（见 docs/66 §11.3 的分层）。
+/// 记进 stats().priority_error（见 docs/42 §11.3 的分层）。
 ///
 /// 环境限制（EPERM/cpuset）不在这里判：那是 Start() 的降级路径，记进 stats()。
 inline std::string ScheduleConfigError(const ScheduleConfig& config) {
@@ -447,7 +447,7 @@ public:
         /// DL 的实测回读（sched_getattr）：runtime / period，单位纳秒。
         /// 0 = 当前不是 SCHED_DEADLINE（没请求 DL，或请求被降级）。
         /// 这是「DL 真的生效了」的**直接证据**：非 root 时它们是 0，有 CAP_SYS_NICE
-        /// 时必须是请求的那个值（见 docs/66 §11.4）。
+        /// 时必须是请求的那个值（见 docs/42 §11.4）。
         uint64_t deadline_runtime_ns = 0;
         uint64_t deadline_period_ns = 0;
 

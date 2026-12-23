@@ -318,7 +318,7 @@ head_.store(head + 1, std::memory_order_release);
 std::optional<Loan> LoanSlot(size_t capacity);
 ```
 
-**约定（尚未落地）**：本意是由 `tests/doctest_api.cc` 抽取 `@code` 块并编译，例子编译不过 CI 就红；**当前仓库没有这个测试**，所以上面的示例仍是手工维护的，改动 `Publisher::LoanSlot` 的签名时必须同步改这里（见 [25 §6.3](25-api-drift.md) 的防漂移措施）。
+**约定（尚未落地）**：本意是由 `tests/doctest_api.cc` 抽取 `@code` 块并编译，例子编译不过 CI 就红；**当前仓库没有这个测试**，所以上面的示例仍是手工维护的，改动 `Publisher::LoanSlot` 的签名时必须同步改这里（见 [02 §6.3](02-api.md) 的防漂移措施）。
 
 ---
 

@@ -1,6 +1,6 @@
 // Keel 录制回放的验收测试：定时回放（Player 的 replay 模式）。
 //
-// 覆盖 docs/67-replay.md 的七条要求：
+// 覆盖 docs/43-replay.md 的七条要求：
 //   1. 两个通道交错录制 200 帧 -> 回放：帧数/顺序/载荷逐字节一致
 //   2. preserve_timing=true 的总耗时 ≈ 录制时长（±10%）
 //   3. preserve_timing=false 明显更快

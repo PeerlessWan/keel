@@ -4,7 +4,7 @@
 // 篡改（CRC）、伪装（DataID）、丢失、重复、乱序，外加截断与序号回绕。
 //
 // 与 ring_test.cc 一样：不用 gtest，CHECK 计数 + main 返回退出码。
-// 用例命名对应 docs/19-test-matrix.md 的 L1 层（纯函数、无 IO、无并发）。
+// 用例命名对应 docs/14-test-matrix.md 的 L1 层（纯函数、无 IO、无并发）。
 
 #include "keel/e2e.h"
 
@@ -826,7 +826,7 @@ void Crc32cCrossArchFingerprint() {
 }
 
 // T-U-E2E-023 三种实现的分档吞吐（1 KB / 64 KB / 1 MB）。只打印，不设硬门禁：
-// 绝对值随机型与频率变化；跨架构判据见 docs/19 的 10 GB/s 预算与报告。
+// 绝对值随机型与频率变化；跨架构判据见 docs/14 的 10 GB/s 预算与报告。
 void Crc32cKernelThroughput() {
     struct Shape {
         const char* label;

@@ -28,7 +28,7 @@
 // `deploy::Validate` 以 `E_MANY_UNSUPPORTED` / `E_MULTI_PUBLISHER` 拒绝（数据面是
 // 单写者环，不存在"一个段多个写者"的拓扑）。这类图仍然算得出数字，但**算得出来
 // 不等于建得出来**：先跑 `deploy::Validate`，再信这里的预算。`many` 不参与任何
-// 段大小计算，所以它以前才会成为"预算通过、装配失败"的静默漏洞（docs/68 §6）。
+// 段大小计算，所以它以前才会成为"预算通过、装配失败"的静默漏洞（docs/44 §6）。
 //
 // 本模型**没有**覆盖的开销（一律会低估实际占用，宁可在别处留余量）：
 //   - 页表/TLB：段按页计费，页表项与 TLB 压力不在字节数里；
@@ -217,7 +217,7 @@ inline uint64_t SegmentBytes(size_t depth, size_t payload, size_t readers, bool 
 /// 重复计费会让预算虚高（重名本身由 E_DUPLICATE_CHANNEL 拒绝）。
 ///
 /// `channel_integrity == true` 时按**所有通道都开启槽位 CRC-32C** 的布局算
-/// （每槽 4 B，见 docs/71-ring-integrity.md）。默认 false 与建段默认一致，所以
+/// （每槽 4 B，见 docs/45-ring-integrity.md）。默认 false 与建段默认一致，所以
 /// 不开启的部署算出来的数字与旧版本逐字节相同。
 ///
 /// 部署图现在有**逐通道**开关（`ChannelSpec::integrity`）：某条通道自己声明了

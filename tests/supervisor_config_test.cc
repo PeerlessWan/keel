@@ -109,7 +109,7 @@ std::string ErrorTextWith(const Result& result, const std::string& needle) {
 /// 统计动作被执行了多少次。Build 出来的 Supervisor 在**自己的动作线程**里跑它。
 ///
 /// 因此 `counter` 必须活到动作线程返回：调用方要么显式 `WaitForActions()`（见 TestBuild
-/// ④），要么依赖 `~Supervisor` 的有界等待。这一步漏掉就是 UAF——`docs/73-sanitizers-round2.md`
+/// ④），要么依赖 `~Supervisor` 的有界等待。这一步漏掉就是 UAF——`docs/47-sanitizers.md`
 /// §6.8 记的正是这条：动作线程写的一直是已被下一个用例复用的栈帧。
 Supervisor::Action CountingAction(std::atomic<uint64_t>* counter) {
     return [counter](Level) {

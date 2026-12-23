@@ -11,7 +11,7 @@ import pathlib
 
 LINK_RE = re.compile(r"\]\((?!https?:)([^)#]+)(?:#[^)]*)?\)")
 # 行号锚点单独抓一次：LINK_RE 会丢掉 "#..." 部分，只校验文件存在。
-# 于是头文件一改（比如 context.h 加 6 行），docs/23 里的 "#L494" 全部错位，
+# 于是头文件一改（比如 context.h 加 6 行），docs/15 里的 "#L494" 全部错位，
 # 而这个脚本照样报 OK —— 2300 个锚点没有任何守卫。
 ANCHOR_RE = re.compile(r"\]\((?!https?:)([^)#]+)#L(\d+)(?:-L?(\d+))?\)")
 FENCE_RE = re.compile(r"^\s*```", flags=re.M)
@@ -45,7 +45,7 @@ def check(root: pathlib.Path) -> int:
 
         # 只在**代码围栏之外**找链接和锚点。围栏里的 `](` 是代码，不是 Markdown：
         # C++ 的 lambda `[](keel::Level)` 会被 LINK_RE 当成"链接到 keel::Level"，
-        # 报成一个不存在的 BROKEN LINK。实测踩到过 4 次（docs/29、docs/40）。
+        # 报成一个不存在的 BROKEN LINK。实测踩到过 4 次（docs/19、docs/23）。
         prose_lines = []
         in_fence = False
         for i, line in enumerate(text.splitlines(), 1):

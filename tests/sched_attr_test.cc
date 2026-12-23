@@ -223,7 +223,7 @@ void TestStackSizeFromAttr() {
     // 关键判据：请求多少就是多少（glibc 对 256 KiB / 1 MiB 这类页对齐值不做取整）。
     //
     // 这个精确值成立的前提是**进程里还没有更大的空闲栈块**：glibc 会把退出线程的
-    // 栈放进缓存，之后把更大的缓存块复用给较小的请求（见 [3] 的说明与 docs/66 §2.4）。
+    // 栈放进缓存，之后把更大的缓存块复用给较小的请求（见 [3] 的说明与 docs/42 §2.4）。
     // 本用例是 main 里第一个建线程的地方，所以 thin_256k 一定拿到新映射的 256 KiB。
     CHECK_EQ(probes[0]->first_stack_kb.load(std::memory_order_acquire), 256u);
     CHECK_EQ(probes[1]->first_stack_kb.load(std::memory_order_acquire), 1024u);

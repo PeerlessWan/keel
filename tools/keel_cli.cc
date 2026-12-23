@@ -636,7 +636,7 @@ LoadedConfig LoadDeploymentConfig(const std::string& path) {
 // "这条通道要认证"，密钥由装配层（`ContextOptions::auth_keys`）注入。于是 CLI 能
 // 报告的只有前半句——而前半句恰恰是运维最容易漏看的那半：一条声明了 `auth: mac64`
 // 的通道，如果装配层没给密钥，`Context::Build` 会直接失败
-// （`E_CONTEXT_AUTH_KEY_MISSING`），**不会**降级成 `none`（docs/72 §2）。
+// （`E_CONTEXT_AUTH_KEY_MISSING`），**不会**降级成 `none`（docs/46 §2）。
 
 struct SecuritySummary {
     std::vector<const keel::deploy::ChannelSpec*> auth_channels;
@@ -1418,7 +1418,7 @@ enum class ConfigStatus { kOk, kInvalid, kIo };
 ///
 /// 判 ⚠️ 而不是 ❌，而且**不影响退出码**：声明了认证不等于配置错了——正确的部署
 /// 一定声明它，问题在于"密钥有没有接上"这件事在 CLI 这一侧**没有任何可读来源**
-/// （部署图里永远没有密钥，见 docs/62 §4；keel-cli 也不读任何密钥文件，`--probe`
+/// （部署图里永远没有密钥，见 docs/38 §4；keel-cli 也不读任何密钥文件，`--probe`
 /// 之类的东西更不存在）。所以这一项只负责把两句话摆出来：
 ///   1. 这份图要求装配层做什么（哪些通道、哪种模式）；
 ///   2. 没接上会怎样（`Context::Build` 直接失败 `E_CONTEXT_AUTH_KEY_MISSING`，
@@ -1474,7 +1474,7 @@ CheckResult CheckChannelSecurity(const keel::deploy::GraphSpec& graph) {
             "是「需要装配层注入」的提示");
         check.notes.push_back(
             "缺密钥时 Context::Build 直接失败（E_CONTEXT_AUTH_KEY_MISSING），"
-            "不会降级成 auth=none（docs/72 §2）");
+            "不会降级成 auth=none（docs/46 §2）");
         check.notes.push_back(
             "keel-run（runtime.h）目前不注入 auth_keys：用它启动这张图会在 Build 期失败；"
             "自己调 Context::Build 时把密钥放进 ContextOptions::auth_keys");
@@ -1482,7 +1482,7 @@ CheckResult CheckChannelSecurity(const keel::deploy::GraphSpec& graph) {
     if (!summary.integrity_channels.empty()) {
         check.notes.push_back(
             "integrity: on 参与段布局（段尾多 AlignUp(depth×4,64) B 的 CRC-32C 数组），"
-            "内存预算已按同口径计入；两端必须一致，否则 Subscriber::Open 失败（docs/71 §3.7）");
+            "内存预算已按同口径计入；两端必须一致，否则 Subscriber::Open 失败（docs/45 §3.7）");
     }
     return check;
 }

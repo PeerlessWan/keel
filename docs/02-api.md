@@ -9,9 +9,9 @@
 > - 接口签名**逐字**摘自头文件，每个接口标注所在文件；类内直接定义的短函数只抄到参数表为止（原文件其后是 `{ ... }`），签名部分未改动。
 > - 设计稿有、代码里没有的接口，全部移入 [§14 尚未实现](#14-尚未实现代码里没有的接口)，逐条标注。
 > - 设计稿完全没提、实现里已存在的重要接口，收进 [§15 实现新增](#15-实现新增草案未提的接口)。
-> - 每一条的对照依据、三类统计与设计稿内部矛盾见 [25 API 漂移报告](25-api-drift.md)。
+> - 每一条的对照依据、三类统计与设计稿内部矛盾见下文各节。
 >
-> **快照边界**：逐条对照的基准是 2026-12-15 15:50 的 `include/keel/`（21 个头文件）。此后新增的头文件与工具登记在 [§19](#19-快照后新增的模块)，**不入** 42 条设计账本。公开头个数以 `bash scripts/check_headers.sh` 末行为准，不要把历史快照里的 33 / 44 当成当前值。v0.1.0 的发现表、C ABI 与 AEAD 以本节后续修订和 [91](91-release-v0.1.0.md) 为准。
+> **快照边界**：逐条对照的基准是 2026-12-15 15:50 的 `include/keel/`（21 个头文件）。此后新增的头文件与工具登记在 [§19](#19-快照后新增的模块)，**不入** 42 条设计账本。公开头个数以 `bash scripts/check_headers.sh` 末行为准，不要把历史快照里的 33 / 44 当成当前值。v0.1.0 的发现表、C ABI 与 AEAD 以本节后续修订和 [54](54-release-v0.1.0.md) 为准。
 
 | 项 | 数量 |
 |---|---|
@@ -32,17 +32,17 @@
 | 发布侧零拷贝 `Loan` | [channel.h](../include/keel/channel.h) | §3.7 |
 | 数据面环形缓冲 | [dp/ring.h](../include/keel/dp/ring.h) | §3.4 |
 | 组件与单线程执行器 | [executor.h](../include/keel/executor.h) | §4.1、§4.2 |
-| 组件依赖图与相位调度 | [graph.h](../include/keel/graph.h) | §19（专文 [28](28-graph.md)） |
+| 组件依赖图与相位调度 | [graph.h](../include/keel/graph.h) | §19（专文 [18](18-graph.md)） |
 | 多线程固定节拍调度器 | [scheduler.h](../include/keel/scheduler.h) | §4.3 |
 | LET 执行器 | [let.h](../include/keel/let.h) | §4.5 |
-| 运行期上下文（部署图→通道） | [context.h](../include/keel/context.h) | §19（专文 [27](27-context.md)） |
+| 运行期上下文（部署图→通道） | [context.h](../include/keel/context.h) | §19（专文 [17](17-context.md)） |
 | 部署配置文本解析 | [config.h](../include/keel/config.h) | §5.1、§5.2 |
 | 部署规格与加载期校验 | [deployment.h](../include/keel/deployment.h) | §5.3、§5.4 |
 | IDL 类型布局 | [idl.h](../include/keel/idl.h) | §6 |
-| CDR 编解码 | [cdr.h](../include/keel/cdr.h) | §19（专文 [32](32-cdr.md)） |
+| CDR 编解码 | [cdr.h](../include/keel/cdr.h) | §19（专文 [21](21-cdr.md)） |
 | 参数系统 | [param.h](../include/keel/param.h) | §7 |
 | 健康监控/看门狗 | [health.h](../include/keel/health.h) | §8.1 |
-| 降级链执行器 | [supervisor.h](../include/keel/supervisor.h) | §19（专文 [29](29-supervisor.md)） |
+| 降级链执行器 | [supervisor.h](../include/keel/supervisor.h) | §19（专文 [19](19-supervisor.md)） |
 | 指标 | [metrics.h](../include/keel/metrics.h) | §8.2 |
 | 录制与回放 | [recorder.h](../include/keel/recorder.h) | §9 |
 | 端到端校验 | [e2e.h](../include/keel/e2e.h) | §10 |
@@ -56,11 +56,11 @@
 
 ### 0.2 一句话现状
 
-设计稿描述的是**声明式组件图 + 类型化端口 + 统一 `Status`** 的应用面；实现提供的是**定长字节通道 + 手工装配 + 分模块枚举**的库面。两者不是"同一个 API 的不同版本"，而是**两个不同抽象层次**。2026-12-15 傍晚的变化是：`Loan` 已实现（形态与 `ctx.Loan` 不同，§3.7），`Context` 已有一个**只负责部署绑定**的部分实现（[27](27-context.md)），`Supervisor` 与 CDR 也有了落点；类型化端口有了**库内形态**（`ports::InputPort<T>`/`OutputPort<T>`/`ComponentPorts`，见 [27](27-context.md) §4.5，不是设计稿的 `Configure(Config&)` 形态）；但 `Status`/`Config`/消息头仍不存在，`Qos` 只有数据模型、没有接进通道。按设计稿原样写的应用代码仍然无法编译。
+设计稿描述的是**声明式组件图 + 类型化端口 + 统一 `Status`** 的应用面；实现提供的是**定长字节通道 + 手工装配 + 分模块枚举**的库面。两者不是"同一个 API 的不同版本"，而是**两个不同抽象层次**。2026-12-15 傍晚的变化是：`Loan` 已实现（形态与 `ctx.Loan` 不同，§3.7），`Context` 已有一个**只负责部署绑定**的部分实现（[17](17-context.md)），`Supervisor` 与 CDR 也有了落点；类型化端口有了**库内形态**（`ports::InputPort<T>`/`OutputPort<T>`/`ComponentPorts`，见 [17](17-context.md) §4.5，不是设计稿的 `Configure(Config&)` 形态）；但 `Status`/`Config`/消息头仍不存在，`Qos` 只有数据模型、没有接进通道。按设计稿原样写的应用代码仍然无法编译。
 
 ### 0.3 差异索引
 
-16 条"有差异"的接口按正文位置索引（逐条设计/实现/处置见 [25 §2.2](25-api-drift.md)）：
+16 条"有差异"的接口按正文位置索引（逐条设计/实现/处置见 [02 §2.2](02-api.md)）：
 
 | 编号 | 接口 | 本文位置 |
 |---|---|---|
@@ -81,7 +81,7 @@
 | U-05 | 运行期上下文（`ctx.*` → `Context::Build` + `ComponentContext`，**部分实现**；编号沿用原未实现清单） | §14.1、§19 |
 | U-15 | 降级链（YAML `degradations` → `Supervisor` + C++ 规则；编号沿用原未实现清单） | §14.1、§19 |
 
-8 条"一致"项（C-01..C-08）在正文对应位置带 ✅，明细见 [25 §2.1](25-api-drift.md)；18 条未实现见 [§14](#14-尚未实现代码里没有的接口)；23 条实现新增见 [§15](#15-实现新增草案未提的接口)。
+8 条"一致"项（C-01..C-08）在正文对应位置带 ✅，明细见 [02 §2.1](02-api.md)；18 条未实现见 [§14](#14-尚未实现代码里没有的接口)；23 条实现新增见 [§15](#15-实现新增草案未提的接口)。
 
 ---
 
@@ -255,7 +255,7 @@ if (keel::deploy::HasError(diagnostics)) {
 }
 ```
 
-**这里有一个必须知道的空档**：直接用 `Publisher::Create` / `Subscriber::Open` 时，`GraphSpec`（文本）与真实 `ChannelOptions`（代码）之间没有机器可校验的关联——`examples/robot_app.cc` 就把同一组通道参数写了两遍（`ChannelDef` 与 `ChannelSpec`），`Validate` 只校验文本图自洽。`context.h` 的 `Context::Build` 是补这个空档的路径（`ChannelOptionsFrom` 是唯一推导点，[27](27-context.md)），但它要求应用改用 `ComponentContext` 取通道；不用 Context 的代码仍有这个空档。
+**这里有一个必须知道的空档**：直接用 `Publisher::Create` / `Subscriber::Open` 时，`GraphSpec`（文本）与真实 `ChannelOptions`（代码）之间没有机器可校验的关联——`examples/robot_app.cc` 就把同一组通道参数写了两遍（`ChannelDef` 与 `ChannelSpec`），`Validate` 只校验文本图自洽。`context.h` 的 `Context::Build` 是补这个空档的路径（`ChannelOptionsFrom` 是唯一推导点，[17](17-context.md)），但它要求应用改用 `ComponentContext` 取通道；不用 Context 的代码仍有这个空档。
 
 ### 2.3 原设计稿示例的意图（代码不可编译，仅存意图）
 
@@ -266,7 +266,7 @@ if (keel::deploy::HasError(diagnostics)) {
 - 时间戳显式继承：`keel::Header::Inherit(*pc)`；
 - 协作式中断：`ctx.ShouldAbort()`。
 
-这四条的**设计理由**（写起来顺手、类型错误编译期暴露、时间语义不丢、降级可控）都成立。实现只兑现了其中一半：`Loan` 已有发布侧形态（§3.7），`Context` 有部署绑定器的部分实现（[27](27-context.md)），类型化端口有库内形态（`ports::InputPort<T>`/`OutputPort<T>`，[27](27-context.md) §4.5）；`Config`/`Header` 仍不存在，`ctx.ShouldAbort()` 已实现（`BindStopFlag` 约定）。签名与去向见 [§14](#14-尚未实现代码里没有的接口)，不要照原稿写代码。
+这四条的**设计理由**（写起来顺手、类型错误编译期暴露、时间语义不丢、降级可控）都成立。实现只兑现了其中一半：`Loan` 已有发布侧形态（§3.7），`Context` 有部署绑定器的部分实现（[17](17-context.md)），类型化端口有库内形态（`ports::InputPort<T>`/`OutputPort<T>`，[17](17-context.md) §4.5）；`Config`/`Header` 仍不存在，`ctx.ShouldAbort()` 已实现（`BindStopFlag` 约定）。签名与去向见 [§14](#14-尚未实现代码里没有的接口)，不要照原稿写代码。
 
 ---
 
@@ -291,7 +291,7 @@ struct ChannelOptions {
     Delivery delivery = Delivery::kLatest;
     uint64_t lease_timeout_ns = 200ull * 1000 * 1000;  // 读者失联判定
     // 其后还有 auth / integrity / header / notify / encrypt 等字段，完整签名以
-    // include/keel/channel.h 与 docs/23-api-reference.md 为准。encrypt 是
+    // include/keel/channel.h 与 docs/15-api-reference.md 为准。encrypt 是
     // ChaCha20-Poly1305，与 Loan、帧认证互斥。
 };
 ```
@@ -479,7 +479,7 @@ return pub.Commit(*loan);                 // seq 前进，读者才可见
 - `LoanSlotEx` / `CommitEx` 返回具体的 `dp::LoanStatus`：`kOk` / `kBusy` / `kPayloadTooLarge` / `kFull` / `kNotInitialized` / `kStale` / `kOwnerGone` / `kInvalidArgument`。
 - 未 Commit 的槽位读者看不到；`Loan` 析构自动 Discard（计 `discarded`）；重复 Commit 返回 `kStale`；Publisher 先死时 Loan 不碰已释放的 Ring，只计 `leaked`。
 - **与设计稿的差异**：没有 `ctx.Loan`（必须持有 `Publisher`）、没有消息头、没有变长段；槽位容量固定等于 `payload_bytes`，实际写入多少字节不记录；同一发布者同时只允许一笔未完成 Loan（第二笔 `kBusy`）；数据面仍是单写者。
-- **不是"总是更快"**：固定开销约 60 ns。1 KB 以内 `Publish` 的 memcpy 更便宜（**1 KB 慢 6×**），1 MB 才快 **738×**，盈亏平衡点在 1–64 KB。完整语义、实测与已知限制见 [26 发布侧零拷贝](26-loan.md)。
+- **不是"总是更快"**：固定开销约 60 ns。1 KB 以内 `Publish` 的 memcpy 更便宜（**1 KB 慢 6×**），1 MB 才快 **738×**，盈亏平衡点在 1–64 KB。完整语义、实测与已知限制见 [16 发布侧零拷贝](16-loan.md)。
 - 跨进程 Loan 没有独立用例，崩溃回收（持有 Loan 时被 `SIGKILL`）也未做；这两条与 `Publish` 路径的既有缺口相同。
 
 ### 3.8 段名与跨进程约定 ✅
@@ -492,7 +492,7 @@ inline std::string SegmentName(const std::string& channel) {
 }
 ```
 
-- 通道名直接决定段名，因此**没有层级**：设计稿 §2.2 的 `fusion/lidar.front` 与代码里的扁平名 `lidar.front` 是两套无法互推的命名（见 [25](25-api-drift.md) S-08）。
+- 通道名直接决定段名，因此**没有层级**：设计稿 §2.2 的 `fusion/lidar.front` 与代码里的扁平名 `lidar.front` 是两套无法互推的命名（见 [02](02-api.md) S-08）。
 - 跨进程订阅只需要通道名 + 同一份布局参数；布局参数错配由段头比对拒绝。`pal::ShmSegment::Create/Open` 负责段生命周期，`pal::Notifier` 负责跨进程唤醒（`Create/Open/Signal/Wait/Drain/Unlink`）。
 
 ### 3.9 时钟与时钟健康度（`pal/clock.h`，实现新增）
@@ -812,8 +812,8 @@ degradation perception.fatal {  # 块头：degradation <触发源名> {
 
 - **未知键报错，不静默忽略**：拼错 `payload_bytes` 会同时报"未知键"与"缺少必填键"。
 - **不抛异常、不 abort**：任何输入都返回 `ok=false` 加行列号；单行上限 64 KiB、单文件上限 16 MiB、最多收集 100 条错误。
-- **`auth` / `integrity` 写错就报错、不降级**（2026-12-16 接入本格式）：`auth: mac65`、`integrity: true` 都被拒（`E_AUTH_MODE_INVALID` / `E_INTEGRITY_MODE_INVALID`；别把 `true` 当成 `on`）。两个键只声明**模式**，**密钥永不进本文件**——由 `ContextOptions::auth_keys`（`AuthKeyring`）在 Build 期注入，声明了认证却没注入是 `E_CONTEXT_AUTH_KEY_MISSING`，不静默降级成 `none`。两者都参与段布局与内存池核算（auth 的开销在槽位内，integrity 的在段尾），默认值下布局与加这两个键之前逐字节一致，详见 [72 数据面帧认证](72-channel-auth.md) / [71 环层完整性校验](71-ring-integrity.md)。
-- **不支持 `cores` / `executors`**：`GraphSpec` 已有执行器字段（`executors` / `component_executor`，见 [59 执行器](59-deploy-cores.md)），但本行式格式还没接入；写了会报未知键——头注释明确说"静默丢弃一项真实的部署约束比报错危险得多"。
+- **`auth` / `integrity` 写错就报错、不降级**（2026-12-16 接入本格式）：`auth: mac65`、`integrity: true` 都被拒（`E_AUTH_MODE_INVALID` / `E_INTEGRITY_MODE_INVALID`；别把 `true` 当成 `on`）。两个键只声明**模式**，**密钥永不进本文件**——由 `ContextOptions::auth_keys`（`AuthKeyring`）在 Build 期注入，声明了认证却没注入是 `E_CONTEXT_AUTH_KEY_MISSING`，不静默降级成 `none`。两者都参与段布局与内存池核算（auth 的开销在槽位内，integrity 的在段尾），默认值下布局与加这两个键之前逐字节一致，详见 [46 数据面帧认证](46-channel-auth.md) / [45 环层完整性校验](45-ring-integrity.md)。
+- **不支持 `cores` / `executors`**：`GraphSpec` 已有执行器字段（`executors` / `component_executor`，见 [35 执行器](35-deploy-cores.md)），但本行式格式还没接入；写了会报未知键——头注释明确说"静默丢弃一项真实的部署约束比报错危险得多"。
 
 ### 5.2 解析与序列化 ⚠
 
@@ -915,9 +915,9 @@ struct Diagnostic {
 }
 ```
 
-`ServiceSpec`（服务声明，[56](56-service-spec.md)）与 `ExecutorSpec`（执行器声明，[59](59-deploy-cores.md)）在同一文件里，字段表见那两篇；上面列的是图的主干。
+`ServiceSpec`（服务声明，[33](33-service-spec.md)）与 `ExecutorSpec`（执行器声明，[35](35-deploy-cores.md)）在同一文件里，字段表见那两篇；上面列的是图的主干。
 
-与设计稿 YAML 的差异：`executors` 已支持（`type: thread|isolated|pool`、`cores`、`policy`（含 `deadline`）、`priority`、`nice`、`stack_kb`、`deadline_runtime_ns` / `deadline_period_ns` → `GraphSpec::executors`，装配到 `ScheduleConfig`，见 [59 执行器](59-deploy-cores.md) 与 [66 §11](66-sched-attrs.md)）；`profiles` 由 `profile.h` 支持（选择 + 逐字段白名单覆盖，见 [60 profiles](60-profiles.md)）；`degradations` 也已支持（行式文本的 `degradation <源> { … }` 与 YAML 的 `degradations:` 都落到 `config::DegradationSpec`，语义层是 `supervisor_config.h` 的 `Validate` / `Build`，见 [40 §5.6](40-yaml.md) 与 [29 §8.8](29-supervisor.md)）。**仍然没有** `transport`、`memory.pool.chunk_sizes`、`watchdog`（M-11、U-14）：这些字段不存在于结构体里，写进文本会报"未知键"。
+与设计稿 YAML 的差异：`executors` 已支持（`type: thread|isolated|pool`、`cores`、`policy`（含 `deadline`）、`priority`、`nice`、`stack_kb`、`deadline_runtime_ns` / `deadline_period_ns` → `GraphSpec::executors`，装配到 `ScheduleConfig`，见 [35 执行器](35-deploy-cores.md) 与 [42 §11](42-sched-attrs.md)）；`profiles` 由 `profile.h` 支持（选择 + 逐字段白名单覆盖，见 [36 profiles](36-profiles.md)）；`degradations` 也已支持（行式文本的 `degradation <源> { … }` 与 YAML 的 `degradations:` 都落到 `config::DegradationSpec`，语义层是 `supervisor_config.h` 的 `Validate` / `Build`，见 [23 §5.6](23-yaml.md) 与 [19 §8.8](19-supervisor.md)）。**仍然没有** `transport`、`memory.pool.chunk_sizes`、`watchdog`（M-11、U-14）：这些字段不存在于结构体里，写进文本会报"未知键"。
 
 ### 5.4 加载期校验 ✅
 
@@ -943,8 +943,8 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph);
 
 通道 / 图 / 线格式 / 认证这一层共 **27 个**稳定码（测试与文档按 `code` 断言，不随文案变化）。
 `deploy::Validate` 的权威清单在 `include/keel/deployment.h` 文件头：另有服务 `E_SERVICE_*` 14 个
-（[56](56-service-spec.md)、[65](65-service-type.md)）与执行器 `E_EXECUTOR_*` 21 个
-（[59](59-deploy-cores.md)、[66](66-sched-attrs.md)，其中 4 个是 Build 期才判的），合计 62 个。
+（[33](33-service-spec.md)、[41](41-service-type.md)）与执行器 `E_EXECUTOR_*` 21 个
+（[35](35-deploy-cores.md)、[42](42-sched-attrs.md)，其中 4 个是 Build 期才判的），合计 62 个。
 
 | 代码 | 触发条件 |
 |---|---|
@@ -977,7 +977,7 @@ inline std::vector<Diagnostic> Validate(const GraphSpec& graph);
 | `W_CHANNEL_UNCONSUMED` | （警告）通道有发布者但没有订阅者 |
 | `W_CHANNEL_UNUSED` | （警告）通道既没有发布者也没有订阅者 |
 | `W_TYPE_UNCHECKED` | （警告）通道声明了类型，但组件未声明期望类型 |
-| `W_AUTH_MAC32_WEAK` | （警告）`auth: mac32` 是降级安全档（4 B 标签、无 key id，见 [72](72-channel-auth.md)） |
+| `W_AUTH_MAC32_WEAK` | （警告）`auth: mac32` 是降级安全档（4 B 标签、无 key id，见 [46](46-channel-auth.md)） |
 
 设计稿 §12.2 说的"反模式加载期告警"只落实了通道利用率类；`queue > 8`、`Process` 内 `new`/`sleep`/建线程这几条**没有**实现（见 §16.2）。
 
@@ -1075,7 +1075,7 @@ inline bool Validate(const TypeDesc& t, std::string* error);
 
 头注释明确写了不做"按字段名猜布局"的兼容层："错配被静默容忍，比直接拒绝危险得多。"
 
-设计稿对应物：`.kidl` DSL 与生成器 ⚠（U-13：`tools/keel_gen.cc` 已解析 `.kidl` 并生成类型 / 通道 / 图 / manifest，构建目标 `keel-gen` 已在 `CMakeLists.txt` 里，缺的是 `--check-compat`）；CDR 编码 ✅（`cdr.h`，[32](32-cdr.md)）。本仓库自己的类型仍手写 `KEEL_FIELD`（§6.1），生成器目前只被 `tests/kidl_test.sh` 使用（见 [55](55-kidl.md)）。
+设计稿对应物：`.kidl` DSL 与生成器 ⚠（U-13：`tools/keel_gen.cc` 已解析 `.kidl` 并生成类型 / 通道 / 图 / manifest，构建目标 `keel-gen` 已在 `CMakeLists.txt` 里，缺的是 `--check-compat`）；CDR 编码 ✅（`cdr.h`，[21](21-cdr.md)）。本仓库自己的类型仍手写 `KEEL_FIELD`（§6.1），生成器目前只被 `tests/kidl_test.sh` 使用（见 [32](32-kidl.md)）。
 
 ---
 
@@ -1408,7 +1408,7 @@ public:
   调用方与录制同源的时钟。序号原样保留：完整回放 `kLost=0`，从中间跳转时每个
   跳变产生 1 个 `kLost`（`Checker` 报的是"不连续事件"，不是丢帧数），把
   `Checker` 的 `initial_seq` 设成第一条 `Item.seq` 即可对齐。决策与实测见
-  [67 录制回放](67-replay.md)。
+  [43 录制回放](43-replay.md)。
 
 设计稿对应物：`keel replay --clock sim --rate 1.0` 的 SimClock 驱动 ❌（U-06、U-19）。
 实现现在提供"按录制时序重新发布"（含倍速/跳转/尽快灌完），但仍然**没有时钟注入**：
@@ -1637,7 +1637,7 @@ public:
 - 函数签名和枚举数值只增不改；破坏性变更必须提升 `KEEL_ABI_VERSION`（当前 `1u`）。
 - 句柄是不透明类型；`destroy(NULL)` 与重复 `destroy` 同一句柄都是安全的空操作。
 - **名字一律 NUL 结尾**（`const char*`），扩展参数用 `keel_channel_options` 的 `struct_size` 兼容锚点。
-- 设计稿 §9 的"字符串一律 `const char* + len`，不用 NUL 结尾"**已作废**：实现全部相反（见 [25](25-api-drift.md) S-06）。
+- 设计稿 §9 的"字符串一律 `const char* + len`，不用 NUL 结尾"**已作废**：实现全部相反（见 S-06）。
 - 下面的原型省略了 `KEEL_CAPI_API` 导出修饰（定义见 `capi.h` 顶部），参数表与返回类型逐字未改。
 
 ```c
@@ -1837,11 +1837,11 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 
 ## 14. 尚未实现（代码里没有的接口）
 
-下面仍是设计稿原名与现在代码的对照。2026-12-17 之后，18 行里完全没有接口的剩 3 条（U-01、U-10、U-18）。编号与 [25](25-api-drift.md) §2.3 的历史清单一致；U-05/U-15 的关闭记录见 §14.1。
+下面仍是设计稿原名与现在代码的对照。2026-12-17 之后，18 行里完全没有接口的剩 3 条（U-01、U-10、U-18）。编号与 [02](02-api.md) §2.3 的历史清单一致；U-05/U-15 的关闭记录见 §14.1。
 
 这些接口没有"所在文件"可标（文件本身就不存在）；右列给的是最接近的**已实现**接口，其签名与所在文件见正文对应小节（例如 `ChannelOptions` 在 `include/keel/channel.h`，§3.1）。
 
-> **2026-12-17**：下表按代码重算。18 行里仍完全没有对应接口的是 **3** 条（U-01 总头、U-10 带原因的健康事件、U-18 Rust）。其余 15 条能力已经落地，但名字或范围与设计稿不同，所以留在本表、标 ⚠，不把它们算成"代码里没有"。旧的「8 / 16 / 18 未重算」不再沿用。全库 C/M/U 的另一套分类仍以 [25](25-api-drift.md) 的 2026-12-15 审计为历史记录，本轮不改那篇。
+> **2026-12-17**：下表按代码重算。18 行里仍完全没有对应接口的是 **3** 条（U-01 总头、U-10 带原因的健康事件、U-18 Rust）。其余 15 条能力已经落地，但名字或范围与设计稿不同，所以留在本表、标 ⚠，不把它们算成"代码里没有"。旧的「8 / 16 / 18 未重算」不再沿用。
 
 | 编号 | 设计稿中的接口 | 状态与最近替代物 |
 |---|---|---|
@@ -1854,12 +1854,12 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 | U-08 | `.Range(0.5, 10.0)` / `.ReadOnly()` / `.Required()` / `.Describe()` / `.HotReload()` | ⚠ `ParamAttr` 有范围、只读、必填、描述。没有 `HotReload` 和枚举。见 `tests/gap_a_test.cc` |
 | U-09 | 跨节点参数两阶段提交 | ⚠ 同机 `CommitParams`（`param_2pc.h`）：校验不过或超时则都不提交。没有多机共识 |
 | U-10 | `ctx.ReportHealth(Health::Degraded("..."))` / `cfg.SubscribeHealth()` | ❌ `Watchdog` 只按心跳超时推断状态（§8.1） |
-| U-11 | `Gauge`（`ctx.Gauge(name).Set(n)`） | ⚠ **能力已兑现**：`metrics.h` 的 `Gauge`（`Set` / `Add` / `value`）+ `ComponentContext::Gauge(name)`（注册名自动加 `"<组件名>."` 前缀），`ctx->Gauge(name).Set(n)` 能编译（`ctx` 是 `ComponentContext*`）；`Registry::ToJson()` 多出的 `"gauges"` 键**只在注册过 Gauge 时出现**（没用 Gauge 的应用导出逐字节不变）。差异只剩宿主是 `ComponentContext` 而不是设计稿的 `Context` 上帝对象。见 §8.2、[27](27-context.md) |
+| U-11 | `Gauge`（`ctx.Gauge(name).Set(n)`） | ⚠ **能力已兑现**：`metrics.h` 的 `Gauge`（`Set` / `Add` / `value`）+ `ComponentContext::Gauge(name)`（注册名自动加 `"<组件名>."` 前缀），`ctx->Gauge(name).Set(n)` 能编译（`ctx` 是 `ComponentContext*`）；`Registry::ToJson()` 多出的 `"gauges"` 键**只在注册过 Gauge 时出现**（没用 Gauge 的应用导出逐字节不变）。差异只剩宿主是 `ComponentContext` 而不是设计稿的 `Context` 上帝对象。见 §8.2、[17](17-context.md) |
 | U-12 | 录制 `.channels` / `.compression=Zstd` / `.max_size_mb` / `.rotate` / `.mcap` | ⚠ `Recorder` 有 `max_bytes`（拒绝而非轮转），无通道选择、无压缩（§9.1） |
 | U-13 | `.kidl` 语法 / `keel-gen` / `--check-compat` | ⚠ `keel-gen --check-compat` 只允许尾部追加，`--reflect` 写出字段偏移。有界 `string<N>` / `sequence` / `enum` / `optional` 在 `cdr.h`。没有 Rust 生成。规则见 `include/keel/layout_compat.h`，`tests/gap_b_test.cc` |
 | U-14 | `.kgraph.yaml` / `.kdep.yaml` / `profiles` / `executors` / `cores` / `transport` / `memory.pool` / `watchdog` | ⚠ `transport: shm\|udp` 与 `watchdog` 已进图。`quic` 在未打开 `KEEL_WITH_NGTCP2` 时加载期报「未构建」。`memory.pool.chunk_sizes` 仍拒绝。见 `tests/gap_a_test.cc`、`tests/gap_c_test.cc` |
 | U-16 | `cfg.DeclareLatencyBudget()` 与全局预算可行性校验 | ⚠ `ScheduleConfig::budget_ns` 只做单步超期计数（§4.3） |
-| U-17 | `keel::Service<Req,Rep>` / `KEEL_REGISTER_SERVICE` / `ctx.Call(req, &rep, timeout)` | ⚠ `ctx.Call` 已存在，但签名是部署图驱动的 `ctx.Call(service, request, request_bytes, response, response_capacity, timeout_ns)`（[27 §2.5](27-context.md#25-服务调用ctxcall2026-12-16)）；`Service<Req,Rep>` 模板与 `KEEL_REGISTER_SERVICE` 仍不存在。`service.h` 用通道对 + 命名信号量实现同步 RPC（`ServiceClient::Call`，裸接口的 `timeout_ns` 默认 100 ms；`ctx.Call` 不隐藏默认值），见 §19 |
+| U-17 | `keel::Service<Req,Rep>` / `KEEL_REGISTER_SERVICE` / `ctx.Call(req, &rep, timeout)` | ⚠ `ctx.Call` 已存在，但签名是部署图驱动的 `ctx.Call(service, request, request_bytes, response, response_capacity, timeout_ns)`（[17 §2.5](17-context.md#25-服务调用ctxcall2026-12-16)）；`Service<Req,Rep>` 模板与 `KEEL_REGISTER_SERVICE` 仍不存在。`service.h` 用通道对 + 命名信号量实现同步 RPC（`ServiceClient::Call`，裸接口的 `timeout_ns` 默认 100 ms；`ctx.Call` 不隐藏默认值），见 §19 |
 | U-18 | Rust 绑定（`use keel::{...}`、`keel::register!`） | ⚠ `bindings/rust` 只包 `capi.cc` 已导出的运行时调用，不生成 IDL，也没有 `keel::register!`。`proto/keel-dp/` 仍是独立原型 |
 | U-19 | `keel` CLI（run/validate/graph/list/echo/hz/latency/param/health/rec/replay/bench/analyze/trace）+ `--output json` | ⚠ `tools/keel.cc` 提供 validate / list / echo / hz / latency / param / health / trace / rec。`rec --mcap` 在没有 libmcap 时失败，KEELREC 仍可用。run 仍是 `keel-run`，analyze 仍是 `keel-cli`。见 `tests/gap_g_test.cc` |
 | U-20 | `keel::Millis(15)` | ⚠ `config_api.h` 的 `keel::Millis` 做纳秒换算。见 `tests/gap_b_test.cc` |
@@ -1868,7 +1868,7 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 
 | 编号 | 设计稿中的接口 | 现状 |
 |---|---|---|
-| U-05 | `keel::Context` 与 `ctx.Get()` / `Loan()` / `ShouldAbort()` / `Call()` / `ReportHealth()` / `Counter()` / `Histogram()` / `Gauge()` | ⚠ **接口名已全部落地，只剩 `keel::Config` 容器**：`context.h` 的 `ComponentContext` 已提供 `Get<T>`（`BorrowFrame`）/ `Loan`（`ChannelLoan`）/ `ShouldAbort` / `Call`（`CallEx`，`ServiceSpec` 落地后 2026-12-16 接线，[27 §2.5](27-context.md#25-服务调用ctxcall2026-12-16)）/ `ReportHealth` / `Counter` / `Gauge` / `Histogram`（外加 `Publish`/`Subscribe`/`Params`/`NowNs`/`LastError`/`AccessErrors`）；类型化端口由 `ports.h` 的 `InputPort<T>`/`OutputPort<T>` 提供（[27](27-context.md) §4.5），**不是**设计稿的 `Configure(Config&)` 形态。仍缺 `keel::Config`（参数 + 端口 + QoS 的声明式容器）。定位仍是**部署绑定器**，不是设计稿的"上下文上帝对象" |
+| U-05 | `keel::Context` 与 `ctx.Get()` / `Loan()` / `ShouldAbort()` / `Call()` / `ReportHealth()` / `Counter()` / `Histogram()` / `Gauge()` | ⚠ **接口名已全部落地，只剩 `keel::Config` 容器**：`context.h` 的 `ComponentContext` 已提供 `Get<T>`（`BorrowFrame`）/ `Loan`（`ChannelLoan`）/ `ShouldAbort` / `Call`（`CallEx`，`ServiceSpec` 落地后 2026-12-16 接线，[17 §2.5](17-context.md#25-服务调用ctxcall2026-12-16)）/ `ReportHealth` / `Counter` / `Gauge` / `Histogram`（外加 `Publish`/`Subscribe`/`Params`/`NowNs`/`LastError`/`AccessErrors`）；类型化端口由 `ports.h` 的 `InputPort<T>`/`OutputPort<T>` 提供（[17](17-context.md) §4.5），**不是**设计稿的 `Configure(Config&)` 形态。仍缺 `keel::Config`（参数 + 端口 + QoS 的声明式容器）。定位仍是**部署绑定器**，不是设计稿的"上下文上帝对象" |
 | U-15 | `degradations` 降级链与 Supervisor 的 `set_param`/`switch_input`/`activate` | ⚠ 机制、YAML 与三条内置动作都在。`supervisor_actions.h` 注册 `set_param:` / `switch_input:` / `activate:`。会进入的级别缺规则时 `Validate` 拒绝。见 `tests/gap_a_test.cc` |
 
 仍完全没有的是总头文件（U-01）和带原因字符串的健康事件（U-10）。Rust 只有 `bindings/rust` 对 C ABI 的包装，没有 `keel::register!`（U-18）。消息头默认关闭，QoS 的 deadline 只上报，参数两阶段提交只在同一台机器上，`memory.pool.chunk_sizes` 继续拒绝。这些边界由 `tests/gap_a_test.cc` 到 `tests/gap_g_test.cc` 覆盖。
@@ -1903,7 +1903,7 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 | N-20 | `fault::Injector` / `Preset` | §19 | 丢帧/重复/乱序/翻位/延迟的可复现故障注入 |
 | N-21 | `Merger` / `MergerOptions` | §19 | 多路按时间戳配对合成一路（多传感器时间对齐） |
 | N-22 | `pal::RtConfig` / `LockProcessMemory` / `SetCurrentThreadName` | §19 | 绑核/优先级/mlock/线程名/高分辨率定时器的可复用封装 |
-| N-23 | `BuildSchedule` / `Schedule` / `GraphRunner` | §19 | 组件依赖图 → 相位调度；补上 Executor/Scheduler 都没有的"谁先谁后"（专文 [28](28-graph.md)） |
+| N-23 | `BuildSchedule` / `Schedule` / `GraphRunner` | §19 | 组件依赖图 → 相位调度；补上 Executor/Scheduler 都没有的"谁先谁后"（专文 [18](18-graph.md)） |
 
 ---
 
@@ -1916,7 +1916,7 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 | 传感器到感知 | `Delivery::kLatest` + `depth` 小（1~2），慢读者跳帧是有意设计 |
 | 控制指令 | `Delivery::kQueue` + `depth` 小，环满即 `kFull`，让生产者显式退让 |
 | 一帧不丢的管线 | `kQueue` + 足够 `depth` 吸收下游停顿；`ReadNext` 排空积压 |
-| 大帧（1 MB 以上） | 读侧 `Borrow()`；写侧 `LoanSlot` + `Commit`（1 MB 快 738×）。小帧（≤1 KB）仍用 `Publish`，`Loan` 的固定开销反而慢 6×（[26](26-loan.md)） |
+| 大帧（1 MB 以上） | 读侧 `Borrow()`；写侧 `LoanSlot` + `Commit`（1 MB 快 738×）。小帧（≤1 KB）仍用 `Publish`，`Loan` 的固定开销反而慢 6×（[16](16-loan.md)） |
 | 需要并行 | `Scheduler`，一个 `ScheduleConfig` 对一条线程；不要在组件内自己开线程 |
 | 逐比特可复现 | `LetExecutor`：读冻结 + 输出延迟到 `t+L` 生效；输入必须 `kQueue` 且 `history >= depth_min` |
 | 热更新参数 | `ParamSet::Transaction` 整体提交；跨字段一致用 `Snapshot` |
@@ -1953,13 +1953,13 @@ int keel_config_parse(const char* text, char* errbuf, size_t errbuf_len);
 | Q5 | 兼容 flatbuffers schema | 否，但布局规则对齐 | 手写 C++ 布局 + FNV 哈希；没有 offset 表，与 flatbuffers 无任何对齐关系 | 事实是"否，且未对齐" |
 | Q6 | `std::vector` 友好封装 | 显式命名 `CopyTo()`，绝不隐式 | `Read(out, len)` 就是一次隐式拷贝，没有 `CopyTo` 这个名字 | 事实与建议**相反**：拷贝存在且未显式命名 |
 
-Q3、Q5、Q6 建议提回评审：不是"实现没跟上"，而是"实现选了另一边，但文档没记录"。这正是 [25 §6](25-api-drift.md) 说的"缺决策记录"。
+Q3、Q5、Q6 建议提回评审：不是"实现没跟上"，而是"实现选了另一边，但文档没记录"。这正是 [02 §6](02-api.md) 说的"缺决策记录"。
 
 ---
 
 ## 18. 与设计稿的自相矛盾（摘要）
 
-设计稿自身有 10 处前后冲突，逐条分析在 [25 §3](25-api-drift.md)。这里只列一句话摘要，方便引用：
+设计稿自身有 10 处前后冲突，逐条分析在 [02 §3](02-api.md)。这里只列一句话摘要，方便引用：
 
 | # | 矛盾 |
 |---|---|
@@ -1991,14 +1991,14 @@ Q3、Q5、Q6 建议提回评审：不是"实现没跟上"，而是"实现选了�
 | `aead.h` | ChaCha20-Poly1305：`Seal` / `Open`，Channel `encrypt` 与 UDP 中继共用 | 设计稿没有；属实现新增。核心不链接 OpenSSL |
 | `pal/rt.h` | `RtConfig`/`RtStatus`、`LockProcessMemory`、`LockMemoryRange`、`SetCurrentThreadName`、`EnableHighResolutionTimers`、`IsCurrentThreadOnCore` | 把 `scheduler.h` 里"尽力绑核/提优先级"做成可复用 PAL，并补 `mlock`/线程名/定时器分辨率 |
 | `test/leak.h` | 堆/句柄/段泄漏探针（`TakeHeapMark`/`MeasureSince`/`WatchSegment`/`OpenSegmentCount`） | 测试基础设施，不是产品 API |
-| `context.h` | `Context::Build/For/Params/service_server`、`ComponentContext{Publish,Subscribe,Call,Loan,Get<T>,ReportHealth,Counter,Gauge,Histogram,ShouldAbort,Params,NowNs,ComponentName,LastError,AccessErrors}`、`PortAccess`、`ChannelOptionsFrom`/`ServiceOptionsFrom`、`ContextCallResult`、`ContextError` 段 | **部分实现**设计稿 §2 的 `Context`（U-05）：部署图到通道/服务的绑定、Build 期校验，外加 `Call`/`Get<T>`/`Loan`/`ShouldAbort`/`ReportHealth`/`Counter`/`Gauge`/`Histogram`；仍没有 `Config`；见 [27](27-context.md) |
-| `supervisor.h` | `Level`、`DegradationRule`、`Supervisor::Report/Tick/ConfirmRecovery/Retry/OnAction/SetLevelCallback`、`Stats`；配置层在 `supervisor_config.h`（`Rule`/`Build`/`ActionTable`） | 实现设计稿 §2.3 降级链的**机制**（U-15），规则可由 C++ 构造参数、`degradation` 块（`supervisor_config.h`）或 YAML 的 `degradations:`（[40 §5.6](40-yaml.md)）给出；动作是回调而非内置 `set_param`/`switch_input`/`activate`；配置层由 `tests/supervisor_config_test.cc` 覆盖（`keel_add_test(supervisor_config_test)`，逐条拒绝理由各一个用例）；见 [29](29-supervisor.md) |
-| `cdr.h` | `Encoding`、`Encode`/`Decode`、`EncodeEncapsulated`/`DecodeEncapsulated`、`Codec::Compile`、`RegisterType` | 实现设计稿 §3 的 **CDR 跨机编码**（U-13 的一部分）；`.kidl` 解析与生成器在 `tools/keel_gen.cc`（构建目标 `keel-gen`，由 `tests/kidl_test.sh` 驱动），只剩 `--check-compat` 与 `--reflect` 没做；见 [32](32-cdr.md)、[55](55-kidl.md) |
-| `graph.h` | `NodeSpec`、`GraphOptions`、`BuildSchedule`、`Schedule{phases,depth,order,gates,base_period_ns}`、`GraphRunner`、`GateWaitFn` | 设计稿没有；补 Executor/Scheduler 都缺的"谁必须在谁之前"（N-23）；见 [28](28-graph.md) |
+| `context.h` | `Context::Build/For/Params/service_server`、`ComponentContext{Publish,Subscribe,Call,Loan,Get<T>,ReportHealth,Counter,Gauge,Histogram,ShouldAbort,Params,NowNs,ComponentName,LastError,AccessErrors}`、`PortAccess`、`ChannelOptionsFrom`/`ServiceOptionsFrom`、`ContextCallResult`、`ContextError` 段 | **部分实现**设计稿 §2 的 `Context`（U-05）：部署图到通道/服务的绑定、Build 期校验，外加 `Call`/`Get<T>`/`Loan`/`ShouldAbort`/`ReportHealth`/`Counter`/`Gauge`/`Histogram`；仍没有 `Config`；见 [17](17-context.md) |
+| `supervisor.h` | `Level`、`DegradationRule`、`Supervisor::Report/Tick/ConfirmRecovery/Retry/OnAction/SetLevelCallback`、`Stats`；配置层在 `supervisor_config.h`（`Rule`/`Build`/`ActionTable`） | 实现设计稿 §2.3 降级链的**机制**（U-15），规则可由 C++ 构造参数、`degradation` 块（`supervisor_config.h`）或 YAML 的 `degradations:`（[23 §5.6](23-yaml.md)）给出；动作是回调而非内置 `set_param`/`switch_input`/`activate`；配置层由 `tests/supervisor_config_test.cc` 覆盖（`keel_add_test(supervisor_config_test)`，逐条拒绝理由各一个用例）；见 [19](19-supervisor.md) |
+| `cdr.h` | `Encoding`、`Encode`/`Decode`、`EncodeEncapsulated`/`DecodeEncapsulated`、`Codec::Compile`、`RegisterType` | 实现设计稿 §3 的 **CDR 跨机编码**（U-13 的一部分）；`.kidl` 解析与生成器在 `tools/keel_gen.cc`（构建目标 `keel-gen`，由 `tests/kidl_test.sh` 驱动），只剩 `--check-compat` 与 `--reflect` 没做；见 [21](21-cdr.md)、[32](32-kidl.md) |
+| `graph.h` | `NodeSpec`、`GraphOptions`、`BuildSchedule`、`Schedule{phases,depth,order,gates,base_period_ns}`、`GraphRunner`、`GateWaitFn` | 设计稿没有；补 Executor/Scheduler 都缺的"谁必须在谁之前"（N-23）；见 [18](18-graph.md) |
 
-`channel.h` 里另有发布侧零拷贝 `Publisher::LoanSlot/Commit/Discard` 与 `Loan`（M-04，见 §3.7 与 [26](26-loan.md)），它不是新文件，但能力是快照后补上的。
+`channel.h` 里另有发布侧零拷贝 `Publisher::LoanSlot/Commit/Discard` 与 `Loan`（M-04，见 §3.7 与 [16](16-loan.md)），它不是新文件，但能力是快照后补上的。
 
-同时出现的工具：`tools/keel_gen.cc`（`keel-gen`：解析 `.kidl` → C++ 类型 + 通道 + 图 + manifest，**构建目标 `keel-gen`**；由 `tests/kidl_test.sh` 端到端驱动，见 [55](55-kidl.md)）、`tools/gen_idl.cc`（更早的更简版：从极简 schema 生成 C++ 结构体 + 字段描述表；由 `tests/gen_idl_test.sh` 驱动）、`tools/keel_cli.cc`（**已有构建目标 `keel-cli`**，`doctor`/`top`/`ls`/`gc`/`analyze`/`graph` 6 条命令，前 4 类只读命令支持 `--json`）、`tools/graph_export.cc`（单文件工具，仍无 CMake 目标；其 `graph_render.h` 被 `keel-cli graph` 复用）、`tools/gen_api_docs.py`（生成 API 参考，产物未入库）。
+同时出现的工具：`tools/keel_gen.cc`（`keel-gen`：解析 `.kidl` → C++ 类型 + 通道 + 图 + manifest，**构建目标 `keel-gen`**；由 `tests/kidl_test.sh` 端到端驱动，见 [32](32-kidl.md)）、`tools/gen_idl.cc`（更早的更简版：从极简 schema 生成 C++ 结构体 + 字段描述表；由 `tests/gen_idl_test.sh` 驱动）、`tools/keel_cli.cc`（**已有构建目标 `keel-cli`**，`doctor`/`top`/`ls`/`gc`/`analyze`/`graph` 6 条命令，前 4 类只读命令支持 `--json`）、`tools/graph_export.cc`（单文件工具，仍无 CMake 目标；其 `graph_render.h` 被 `keel-cli graph` 复用）、`tools/gen_api_docs.py`（生成 API 参考，产物未入库）。
 
 两点必须说明：
 

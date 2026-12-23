@@ -1752,7 +1752,7 @@ std::string BuildChannelsHeader(const KidlFile& file, const std::string& source_
     std::vector<std::string> detail;
     detail.push_back("每条 channel 一个 constexpr ChannelDecl + 一个 inline const ChannelSpec；");
     detail.push_back("后者派生自前者（ChannelSpec 含 std::string / std::vector，C++17 里不是");
-    detail.push_back("字面类型，写不出 constexpr，见 docs/55-kidl.md）。");
+    detail.push_back("字面类型，写不出 constexpr，见 docs/32-kidl.md）。");
     detail.push_back(
         "channel 的 payload 与 sizeof 的对应关系是编译期 static_assert：对不上就编译失败。");
 

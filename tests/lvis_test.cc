@@ -8,7 +8,7 @@
 //   lvis_test --cross 60 跑 M-LAT-02，发布 60 秒
 //   lvis_test --cross --only mlat02   只跑一个跨进程 case（名字见 --help）
 //
-// 三态退出码（与 tests/lat_1mb.cc、docs/74-silent-pass.md 同一套约定）
+// 三态退出码（与 tests/lat_1mb.cc、docs/48-silent-pass.md 同一套约定）
 // ---------------------------------------------------------------------------
 // `--cross` 以前是 `void` + `main` 无条件 `return 0`：/dev/shm 不足、建段失败、
 // spawn 失败、子进程没 attach —— 全部打印一句就 exit 0，"没跑"和"跑过了"在退出码
@@ -26,7 +26,7 @@
 // 0 样本的"通过"（exit 0）；现在打 `[fail] 没有任何 case 被执行` 并 exit 2。
 //
 // `main` 末尾的结论行与 tests/lvis_sweep.cc 同一格式（`scripts/xproc.sh` 与
-// docs/74-silent-pass.md 都按这个形状核对）：
+// docs/48-silent-pass.md 都按这个形状核对）：
 //   `[summary] lvis_test plan=cross: case 总数 N，产生测量 N，[skip] N，[fail] N`
 //
 // 跨进程用系统级单调时钟（CLOCK_MONOTONIC）打时间戳，
@@ -169,7 +169,7 @@ constexpr uint64_t kShmFreeUnknown = ~0ull;
 constexpr uint64_t kShmMargin = 1ull << 20;
 
 // statvfs 自身失败返回 kShmFreeUnknown：**不能**当成"空间不足"，否则"查不到"
-// 会变成一次合法的 skip，真实失败就静默通过了（docs/74-silent-pass.md §4.1）。
+// 会变成一次合法的 skip，真实失败就静默通过了（docs/48-silent-pass.md §4.1）。
 uint64_t ShmFreeBytes() {
     struct statvfs st{};
     if (::statvfs("/dev/shm", &st) != 0)
@@ -515,7 +515,7 @@ int RunCross(const char* exe, uint64_t seconds) {
 // ---------------------------------------------------------------- case 表
 
 // 每个 case 返回 0 / 1 / 3。表为空、或 `--only` 没匹配到任何 case 时，顶层必须
-// 报错——那正是"0 个 case、0 个失败、exit 0"的来源（docs/74-silent-pass.md §6.1）。
+// 报错——那正是"0 个 case、0 个失败、exit 0"的来源（docs/48-silent-pass.md §6.1）。
 struct CrossCase {
     const char* name;
     const char* desc;

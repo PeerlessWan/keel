@@ -1,6 +1,6 @@
 // CdrBridge（gateway_cdr.h）的测试：Keel 通道 ↔ 裸 CDR 字节流的最小闭环。
 //
-// 规格与决策见 docs/58-gateway-cdr.md。覆盖：
+// 规格与决策见 docs/34-gateway-cdr.md。覆盖：
 //   1. 端到端：通道 → CDR → 通道，逐字节等于原值（含 24 字节 POD / 21 字节线格式）
 //   2. 跨端序：LE / BE 各自编码、与 cdr::Encode 参考字节比对、再解码回 POD
 //   3. XCDR1 vs XCDR2：{uint8,uint64} 的 16 vs 12 字节黄金字节
@@ -505,7 +505,7 @@ void TestCrossEndian() {
     }
 
     // 反面控制：把 LE 字节按 BE 解，值必须不同。桥不猜端序，配置必须与对端
-    // 一致；这条断言就是“没有自动识别”的证据，也是 docs/58 §7 的遗留项。
+    // 一致；这条断言就是“没有自动识别”的证据，也是 docs/34 §7 的遗留项。
     if (le_wire.size() == 21) {
         Tick wrong;
         std::memset(&wrong, 0, sizeof(wrong));

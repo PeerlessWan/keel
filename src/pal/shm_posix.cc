@@ -1,7 +1,7 @@
 // POSIX 实现：shm_open / ftruncate / mmap。
 // 创建者负责 shm_unlink（析构时若仍是创建者会自动 unlink，见 pal/shm.h）。
 //
-// 本文件的可移植性要点（逐条对应 docs/22-posix-portability.md）：
+// 本文件的可移植性要点：
 //   - shm_open 的名字必须是"单个前导 '/' + 不含其它 '/'"；这里统一规范化，
 //     否则层级名（如 "keel.ch.sensor/imu"）在 Linux 上直接 EINVAL。
 //   - mmap 失败返回 MAP_FAILED（(void*)-1），不能和 nullptr 比较。

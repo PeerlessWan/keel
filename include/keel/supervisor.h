@@ -2,7 +2,7 @@
 //
 // 规格见 docs/01-architecture.md §11.2（降级链由 Supervisor 执行，中间件只提供机制、
 // 不内置业务决策）与 docs/03-runtime.md §4.7（看门狗只上报状态，不重启进程）。
-// 接口、决策理由与已知不足见 docs/29-supervisor.md；`degradations` 的原始设计稿
+// 接口、决策理由与已知不足见 docs/19-supervisor.md；`degradations` 的原始设计稿
 // 见 docs/02-api.md §14（U-15：有降级策略、没有执行者）。
 //
 // 它只做四件事：
@@ -15,7 +15,7 @@
 // DegradationRule + OnAction 声明。中间件不知道"限速"是什么意思，也不替应用决定
 // "感知丢了能不能继续开"——那是 ODD / MRM 的职责（docs/04-safety.md）。
 //
-// ── 五个核心决策（完整理由见 docs/29-supervisor.md §4）────────────────────────
+// ── 五个核心决策（完整理由见 docs/19-supervisor.md §4）────────────────────────
 //
 // 1. 防抖：确认窗口按"规则的适用期"计时。触发源一旦恢复（Report(trigger, true)）
 //    窗口立即作废；即使恢复发生在两次 Tick 之间，epoch 也会让窗口重来。所以偶发

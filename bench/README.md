@@ -33,7 +33,7 @@
 | W3 | 1 写 → 4 读 | 4 KB | 10 kHz | 5 s | 50,000 |
 | W2 | 1 写 → 1 读 | 1 MB | 10 Hz | 5 s | 50 |
 
-注意：`docs/11-metrics.md` 里的 W3 是 16 订阅者，`docs/19-test-matrix.md` 里
+注意：`docs/11-metrics.md` 里的 W3 是 16 订阅者，`docs/14-test-matrix.md` 里
 的 W2 通常是 6000 样本；本骨架严格按本任务给出的 **4 订阅者 / 5 s 窗口**
 实现，不要和文档里的长跑参数直接对比。
 

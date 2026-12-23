@@ -59,7 +59,7 @@
 //    示例线格式 `demo::Frame`（40 B、可平凡复制），因此可以直接塞进
 //    examples/full_stack.yaml（payload_bytes: 40）而不必改图。真实组件当然可以
 //    定义自己的线格式，代价是图里的 payload_bytes 要跟着改——想让它变成 Build 期
-//    错误，就用 `PortAccess::type` / `TypeDesc` 在图上声明类型（见 docs/27-context.md）。
+//    错误，就用 `PortAccess::type` / `TypeDesc` 在图上声明类型（见 docs/17-context.md）。
 //
 // ================================================================ 生命周期（谁拥有谁）
 //
@@ -477,7 +477,7 @@ std::unique_ptr<keel::Component> MakePluginPlusOne(const kr::ComponentBuildInput
 ///
 /// 为什么是 stderr 而不是返回值：`keel_runtime_register` 的签名是 `void`（runtime.h
 /// 的 PluginRegisterFn），插件**没有**回传错误的通道。宿主那边的判据是"注册表 size
-/// 有没有变"：一个都没注册上时 `LoadPlugin` 会返回 false（见 docs/61 §12.7），但
+/// 有没有变"：一个都没注册上时 `LoadPlugin` 会返回 false（见 docs/37 §12.7），但
 /// "**为什么**没注册上"只有插件知道，所以每个 Register 的失败原因必须打出来。
 void RegisterOne(kr::ComponentRegistry* registry, const char* name, kr::ComponentFactory factory) {
     std::string error;

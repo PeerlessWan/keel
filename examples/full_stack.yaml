@@ -7,7 +7,7 @@
 # 服务调用的方向是**下游查询上游**（tracker 问 detector）。这不是随便放的：
 # `ctx.Call()` 在调用方的 Step 里同步阻塞，服务端必须在本拍更早的相位跑完，所以
 # "服务端在数据流下游、调用方在上游"会与通道边构成同拍环（deploy::Validate 的
-# E_CYCLE 会拒绝，见 docs/56-service-spec.md §4）。上游问下游"给我个提示"听起来
+# E_CYCLE 会拒绝，见 docs/33-service-spec.md §4）。上游问下游"给我个提示"听起来
 # 自然，但在相位调度里无解——要么反过来（下游问上游），要么改成异步
 # 请求/响应通道对（本拍发、下一拍读）。
 #
@@ -59,8 +59,8 @@ channels:
 
 # 逐通道的安全开关（两个键都是可选的，不写就是 none / off）：
 #
-#   auth: none | mac32 | mac64   帧认证（e2e SipHash-2-4；docs/72-channel-auth.md）
-#   integrity: off | on          槽位完整性校验（CRC-32C；docs/71-ring-integrity.md）
+#   auth: none | mac32 | mac64   帧认证（e2e SipHash-2-4；docs/46-channel-auth.md）
+#   integrity: off | on          槽位完整性校验（CRC-32C；docs/45-ring-integrity.md）
 #
 # 下面这条通道是**故意注释掉**的范例，因为它开的是"需要密钥"的 auth：
 #
@@ -72,7 +72,7 @@ channels:
 #     auth: mac64        # 每条帧多 20 B（12 B e2e 头 + 8 B 标签），槽位随之变大
 #     integrity: on      # 段尾多一块 AlignUp(depth×4,64) = 64 B 的 CRC 数组
 #
-# **密钥不进 YAML**（docs/62 §4 的结构性决定）：YAML 只能声明"这条通道要认证"。
+# **密钥不进 YAML**（docs/38 §4 的结构性决定）：YAML 只能声明"这条通道要认证"。
 # 16 B 密钥必须由装配层注入——`ContextOptions::auth_keys`（`AuthKeyring`）在 Build
 # 期喂进去。缺密钥时 `Context::Build` 直接失败：
 #
@@ -82,7 +82,7 @@ channels:
 # 所以直接 `keel-run --config examples/full_stack.yaml` 跑这份图（在下面这条通道
 # 被取消注释之后）会**在装配期失败**，这是刻意的 fail-closed，不是 bug。`keel-run`
 # 目前没有注入密钥的入口（它读的是纯部署图），要试认证请写 C++ 装配（见
-# docs/72 §3 的 `ContextInjection`）或给 keel-run 传密钥的方案（尚未提供）。
+# docs/46 §3 的 `ContextInjection`）或给 keel-run 传密钥的方案（尚未提供）。
 #
 # 这就是它被注释掉的原因：本文件的首要用途是"开箱即跑"（见文件头第 2 条），
 # 加一条真开 auth 的通道会让整张图在所有进程上装配失败。

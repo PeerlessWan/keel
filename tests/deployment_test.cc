@@ -163,7 +163,7 @@ void TestMultiPublisher() {
                __LINE__, {"out", "lidar", "camera"});
 
     // many=true 以前是一条"校验放行条"：ExpectNoError 把"图上允许、运行期不存在"
-    // 固化成了规格。现在它是错误——多发布者没有实现，声明即拒绝（docs/68 §6）。
+    // 固化成了规格。现在它是错误——多发布者没有实现，声明即拒绝（docs/44 §6）。
     GraphSpec many = graph;
     many.channels[0].many = true;
     const std::vector<Diagnostic> many_diagnostics = keel::deploy::Validate(many);

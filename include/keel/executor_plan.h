@@ -28,7 +28,7 @@
 // 这里曾经有三条 `W_EXECUTOR_UNSUPPORTED`（rr / nice / stack_kb），现在全部落地：
 //   - `stack_kb` 由 Scheduler 在 **pthread_create 之前** 写进 pthread_attr_t
 //     （pthread_attr_setstacksize），运行期改不了栈，所以必须走创建期；
-//   - `policy=rr` 如实映射成 SCHED_RR（时间片语义见 docs/66-sched-attrs.md §3）；
+//   - `policy=rr` 如实映射成 SCHED_RR（时间片语义见 docs/42-sched-attrs.md §3）；
 //   - `nice` 由线程入口的 setpriority 落地——内核的 sched_param 只有
 //     sched_priority，nice 没有 pthread_attr_t 表达方式。它只在 SCHED_OTHER 下
 //     有效，policy=fifo/rr + 非零 nice 是矛盾配置，加载期就报
@@ -37,7 +37,7 @@
 //     通过 sched_setattr(2) 设置（POSIX 的 sched_param 装不下三个参数，实测
 //     pthread_attr_setschedpolicy(SCHED_DEADLINE) 与 pthread_setschedparam 都是
 //     EINVAL、pthread_attr_setdeadline 不存在）。映射层只负责把两个带宽字段原样
-//     搬过去，落地与降级在 scheduler.h / pal。见 docs/66 §11。
+//     搬过去，落地与降级在 scheduler.h / pal。见 docs/42 §11。
 //
 // 静默丢弃是这套系统最不能接受的行为——一份写着 `stack_kb: 512` 的部署图，如果
 // 运行时用的是 8 MiB 默认栈却不告诉任何人，那这行配置就是谎言。现在这层没有

@@ -2,13 +2,13 @@
 // 跨 DSO 单例，以及"被拒绝的插件一行代码都没执行"。
 //
 // 为什么需要这套测试：`LoadPlugin` 在补上之前只有"能编过"，仓库里没有任何一个
-// 测试真的 dlopen 过东西（docs/73 §5.1）。它有两个 sanitizer 抓不到的洞：
+// 测试真的 dlopen 过东西（docs/47 §5.1）。它有两个 sanitizer 抓不到的洞：
 //
 //   1. **静默失败**：`keel_runtime_register` 的签名是 `void(ComponentRegistry&)`
 //      （已发布的 ABI，不改），`ComponentRegistry::Register` 的失败信息止步于插件
 //      内部。于是"同一个 .so 加载两次"在旧实现里返回 true、error 为空、一个组件都
 //      没多——直到装配阶段才报"缺实现"，故障点离病因隔了一整个阶段。
-//      现在的判据：**注册表 size 有没有变**（docs/73 §5.3 方案 A）。
+//      现在的判据：**注册表 size 有没有变**（docs/47 §5.3 方案 A）。
 //
 //   2. **跨 DSO 单例分裂**：`detail::Counters()` / `cdr::detail::GetRegistry()` 是
 //      inline 函数里的 static，宿主与插件各一份。GCC 会把它们标成 STB_GNU_UNIQUE，

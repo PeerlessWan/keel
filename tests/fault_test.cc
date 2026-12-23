@@ -1,6 +1,6 @@
 // Keel 故障注入框架的测试。
 //
-// 覆盖（对应 docs/19-test-matrix.md §4 的注入要求与 docs/10-verification.md §3）：
+// 覆盖（对应 docs/14-test-matrix.md §4 的注入要求与 docs/10-verification.md §3）：
 //   1. Rng：同 seed 同序列、seed=0 不退化、NextDouble ∈ [0,1) 且分布均匀
 //   2. 端到端确定性：同 seed 跑两遍，Stats 与每帧输出字节完全一致；换 seed 结果不同
 //   3. kDropFrame p=0.5 × 10000 -> dropped ∈ [4500, 5500]

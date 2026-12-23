@@ -4,19 +4,19 @@
 > 验证状态：部分验证。最后同步：2026-12-16。
 
 `tools/gen_api_docs.py` 逐个头文件扫 `include/keel/**/*.h`，产出
-[docs/23-api-reference.md](../docs/23-api-reference.md)。它是**生成物**：改文档要改生成器，
+[docs/15-api-reference.md](../docs/15-api-reference.md)。它是**生成物**：改文档要改生成器，
 不要手改 Markdown。
 
 ```
 include/keel/*.h ──> 词法掩码（注释/字符串/预处理指令）
                  ──> 括号配对切声明（namespace / class / struct / union / enum / 函数）
-                 ──> 按模块分组 ──> docs/23-api-reference.md
+                 ──> 按模块分组 ──> docs/15-api-reference.md
 ```
 
 ## 快速开始
 
 ```bash
-python tools/gen_api_docs.py --include include/keel --out docs/23-api-reference.md
+python tools/gen_api_docs.py --include include/keel --out docs/15-api-reference.md
 ```
 
 跑完在 stdout 打出规模统计（模块组 / 头文件 / 类 / 枚举 / 方法 / 字段 / 函数 / 常量 /
@@ -27,7 +27,7 @@ python tools/gen_api_docs.py --include include/keel --out docs/23-api-reference.
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `--include` | `include/keel` | 头文件根目录，递归收 `*.h` |
-| `--out` | `docs/23-api-reference.md` | 输出 Markdown；目录不存在会创建 |
+| `--out` | `docs/15-api-reference.md` | 输出 Markdown；目录不存在会创建 |
 | `--root` | `.` | 计算相对路径（正文里的 `../include/...` 链接）的仓库根 |
 | `--quiet` | 关 | 只输出统计，不逐条打印解析警告 |
 | `--exclude-dir` | `detail`、`test` | 按目录名排除私有头；可重复，给了就**替换**默认值 |
@@ -92,7 +92,7 @@ bash scripts/check_headers.sh   # 42 个公开头逐个 -fsyntax-only；排除 d
 - **新增头文件**：先把它加进 `MODULE_GROUPS` 对应组的 `headers`。没登记的头文件不会丢，
   但会落到「其它」组并带一条"请补分组表"的提示——那是兜底，不是目的地。
 - **新增公开声明**：只要写法在收录范围内，重跑即可；不要手改
-  `docs/23-api-reference.md`。
+  `docs/15-api-reference.md`。
 - **解析退化**（产物里出现 `无法解析的片段`）：先看文末「解析警告」定位到文件与行号，
   再改生成器的切分逻辑。不要靠调整头文件来迁就生成器。
 
