@@ -1,0 +1,22 @@
+version: 1
+cpu_threshold: 0.9
+executors:
+  - name: bulk
+    type: pool
+channels:
+  - name: frames
+    payload_bytes: 40
+    history: 8
+    delivery: queue
+    subscribers: 1
+components:
+  - name: camera
+    process: pub
+    period_ms: 50
+    wcet_us: 500
+    outputs: [frames]
+  - name: tracker
+    process: sub
+    period_ms: 50
+    wcet_us: 500
+    inputs: [frames]

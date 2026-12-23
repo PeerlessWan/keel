@@ -1,0 +1,9 @@
+[package]
+name = "iox_lvis"
+version = "0.1.0"
+edition = "2021"
+description = "iceoryx2 one-way L_vis p99, same口径 as Keel lvis"
+
+[dependencies]
+iceoryx2 = { path = "/tmp/bake-src/iceoryx2/iceoryx2" }
+libc = "0.2"

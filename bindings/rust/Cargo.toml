@@ -1,0 +1,8 @@
+[package]
+name = "keel"
+version = "0.1.0"
+edition = "2021"
+description = "C ABI bindings for the Keel runtime. No IDL generator."
+
+[lib]
+path = "src/lib.rs"

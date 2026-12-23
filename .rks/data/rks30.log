@@ -1,0 +1,206 @@
+keel soak test (T-S-01 / T-S-02 short form)
+  duration   : 30.00 min (1800 s), warmup 5.0 s
+  channel    : name=soak_4_690785503489911 payload=64B depth=1024 delivery=kQueue lease=1000 ms
+  writer     : 10000 Hz, deadline-paced, retry on kFull (backoff 1000..200000 ns)
+  components : 2 x 100 Hz (scheduler.h), watchdog timeout 200 ms, check 10.0 ms
+  sampling   : every 10 s, memory/handle baseline after 5 s warmup
+[baseline t=   5s] ws=2.5MB handles=9 frames=49984 published=49984 (warmup allocations excluded)
+[t=  10s] frames=99984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  20s] frames=199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  30s] frames=299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  40s] frames=399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  50s] frames=499989 rate=9999.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  60s] frames=599984 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  70s] frames=699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  80s] frames=799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=  90s] frames=899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 100s] frames=999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 110s] frames=1099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 120s] frames=1199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 130s] frames=1299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 140s] frames=1399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 150s] frames=1499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 160s] frames=1599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 170s] frames=1699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 180s] frames=1799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 190s] frames=1899988 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 200s] frames=1999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 210s] frames=2099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 220s] frames=2199985 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 230s] frames=2299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 240s] frames=2399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 250s] frames=2499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 260s] frames=2599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 270s] frames=2699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 280s] frames=2799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 290s] frames=2899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 300s] frames=2999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 310s] frames=3099991 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 320s] frames=3199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 330s] frames=3299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 340s] frames=3399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 350s] frames=3499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 360s] frames=3599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 370s] frames=3699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 380s] frames=3799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 390s] frames=3899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 400s] frames=3999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 410s] frames=4099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 420s] frames=4199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 430s] frames=4299984 rate=9999.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 440s] frames=4399984 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 450s] frames=4499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 460s] frames=4599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 470s] frames=4699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 480s] frames=4799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 490s] frames=4899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 500s] frames=4999984 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 510s] frames=5099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 520s] frames=5199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 530s] frames=5299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 540s] frames=5399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 550s] frames=5499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 560s] frames=5599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 570s] frames=5699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 580s] frames=5799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 590s] frames=5899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 600s] frames=5999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 610s] frames=6099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 620s] frames=6199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 630s] frames=6299984 rate=9999.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 640s] frames=6399984 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 650s] frames=6499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 660s] frames=6599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 670s] frames=6699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 680s] frames=6799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 690s] frames=6899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 700s] frames=6999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 710s] frames=7099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 720s] frames=7199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 730s] frames=7299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 740s] frames=7399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 750s] frames=7499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 760s] frames=7599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 770s] frames=7699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 780s] frames=7799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 790s] frames=7899984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 800s] frames=7999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 810s] frames=8099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 820s] frames=8199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 830s] frames=8299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 840s] frames=8399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 850s] frames=8499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 860s] frames=8599987 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 870s] frames=8699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 880s] frames=8799983 rate=9999.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 890s] frames=8899984 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 900s] frames=8999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 910s] frames=9099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 920s] frames=9199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 930s] frames=9299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 940s] frames=9399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 950s] frames=9499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 960s] frames=9599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 970s] frames=9699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 980s] frames=9799988 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t= 990s] frames=9899991 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1000s] frames=9999984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1010s] frames=10099984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1020s] frames=10199984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1030s] frames=10299984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1040s] frames=10399984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1050s] frames=10499984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1060s] frames=10599984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1070s] frames=10699984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1080s] frames=10799984 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1090s] frames=10899731 rate=9974.7/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1100s] frames=10998485 rate=9875.4/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1110s] frames=11095828 rate=9734.3/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1120s] frames=11195007 rate=9917.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1130s] frames=11294733 rate=9972.6/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1140s] frames=11392309 rate=9757.6/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1150s] frames=11489757 rate=9744.8/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1160s] frames=11588555 rate=9879.8/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1170s] frames=11685993 rate=9743.8/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1180s] frames=11785728 rate=9973.5/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1190s] frames=11885728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1200s] frames=11985728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1210s] frames=12085728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1220s] frames=12185728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1230s] frames=12285730 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1240s] frames=12385728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1250s] frames=12485728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1260s] frames=12585728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1270s] frames=12685728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1280s] frames=12785728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1290s] frames=12885730 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1300s] frames=12985736 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1310s] frames=13085728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1320s] frames=13185728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1330s] frames=13285728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1340s] frames=13385728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1350s] frames=13485728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1360s] frames=13585728 rate=9999.9/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1370s] frames=13685728 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1380s] frames=13785728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1390s] frames=13885728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1400s] frames=13985728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1410s] frames=14085728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1420s] frames=14185728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1430s] frames=14285728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1440s] frames=14385728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1450s] frames=14485728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1460s] frames=14585728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1470s] frames=14685728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1480s] frames=14785728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1490s] frames=14885728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1500s] frames=14985728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1510s] frames=15085728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1520s] frames=15185728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1530s] frames=15285728 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1540s] frames=15385323 rate=9959.5/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1550s] frames=15485324 rate=10000.1/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1560s] frames=15585324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1570s] frames=15685324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1580s] frames=15785324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1590s] frames=15885324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1600s] frames=15985324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1610s] frames=16085324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1620s] frames=16185324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1630s] frames=16285324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1640s] frames=16385324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1650s] frames=16485324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1660s] frames=16585324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1670s] frames=16685324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1680s] frames=16785324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1690s] frames=16885324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1700s] frames=16985324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1710s] frames=17085324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1720s] frames=17185324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1730s] frames=17285324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1740s] frames=17385324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1750s] frames=17485324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1760s] frames=17585324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1770s] frames=17685324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1780s] frames=17785324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1790s] frames=17885324 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+[t=1800s] frames=17985325 rate=10000.0/s p99=0.3us ws=2.5MB handles=9 evicted=0 torn=0
+
+[summary]
+  result     : PASS
+  duration   : 1800.00 s (requested 1800.00 s), 180 samples every 10 s
+  frames     : 17985326 published / 17985325 counted by writer (skew +1), 0 kFull retries, 0 publish errors
+  pacing     : 445864 catch-up publishes, 56 schedule re-aligns (>20 ms late), 17985325 frames
+  rate       : 9991.8/s over the whole run, 10000.0/s in the last window
+  latency    : p50=0.00us p90=0.30us p99=0.30us p999=0.90us max=6291.46us (cumulative)
+               window p99: first 0.30us -> last 0.30us (+0.0%)
+  readers    : 4 threads, total ok=71941304 empty=113537376904 torn=0 bad=0 nonmono=0 unexpected=0
+  memory     : baseline 2.5 MB @ t=5.0s -> final 2.5 MB, growth +0 B (peak +0 B), allowed 2614158 B
+               rate +0.00 MB/h (limit 5.00 MB/h), max monotone rise streak 0 of 8
+  handles    : baseline 9 -> final 9 (+0)
+  watchdog   : 179998 checks, 0 missed windows, all_ok=yes, max check gap 31.16 ms, left kOk at t=never
+  component  : soak_a     steps=180000 overruns=0 mean=0.712us max=5829.463us core=-1
+  component  : soak_b     steps=179995 overruns=0 mean=0.645us max=2970.585us core=-1
+  invariants : memory=OK handles=OK counter=OK torn=OK watchdog=OK
+  metrics    : {"counters":{"soak.frames":17985328,"soak.full_retries":0,"soak.publish_errors":0},"histograms":{"soak.publish_ns":{"count":17985328,"min":0,"max":6291456,"sum":1670772544,"mean":92.896,"p50":0,"p90":304,"p99":304,"p999":896}}}
+RESULT: PASS (all 5 invariants held)

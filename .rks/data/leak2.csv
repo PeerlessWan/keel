@@ -1,0 +1,2 @@
+epoch,elapsed_s,vmrss_kb,threads,vol_csw,nonvol_csw,fd_count,shm_entries,shm_soak,shm_keel,load1,load5,load15,cpu_busy_pct,temps_mC,freqs_kHz,cooling_state,pid_alive
+1797337151,0,2600,9,18336,89,8,1,1,1,6.79,8.66,8.29,,70230;71153;71153;70230;67461;66538;68384,1800000;2304000;2304000,0;0;0;0;0,1

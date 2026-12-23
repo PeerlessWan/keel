@@ -1,0 +1,112 @@
+# Keel CI —— Linux / GCC only.
+#
+# CMakeLists.txt 在 WIN32 上直接 FATAL_ERROR，只编译 src/pal/*_posix.cc，
+# 因此这里没有 windows-latest job，也没有 MSVC 专属的编译选项分支。
+# 自建测试机（jetson / rk3588 / x86）由 scripts/gate_all.sh 驱动，不经过
+# GitHub Actions。
+#
+# 两个 C++ job 都调用 scripts/gate.sh，不再各自拼 cmake / ctest：
+#   fast —— gate.sh --fast：-Werror 构建、ctest -L fast、ASan 冒烟子集、
+#           跨进程套件、bench 1 轮、/dev/shm 检查。PR 的主门禁。
+#   full —— gate.sh --skip-soak：全量 ctest（排除 2 分钟的 soak_test）、
+#           全量 ASan+UBSan、跨进程套件、bench 5 轮、/dev/shm 检查。
+#
+# 门的判定在 gate.sh 里只有一处；CI 只负责调用它并收集 build/gate/*.log。
+# 风格检查（scripts/check-style.sh）不进入 CI：clang-format 各版本输出有差异。
+
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  fast:
+    name: Gate fast (gcc, ctest -L fast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          g++ --version | head -n 1
+          cmake --version | head -n 1
+          nproc
+
+      - name: Gate (fast)
+        run: bash scripts/gate.sh --fast --out build/gate/summary.txt
+
+      - name: Upload gate logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-fast
+          path: |
+            build/gate/*.log
+            build/gate/summary.txt
+            build/gate/bench-current.json
+          if-no-files-found: ignore
+
+  full:
+    name: Gate full (gcc, ctest full + ASan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        run: |
+          g++ --version | head -n 1
+          cmake --version | head -n 1
+          nproc
+
+      - name: Gate (full)
+        run: bash scripts/gate.sh --skip-soak --out build/gate/summary.txt
+
+      - name: Upload gate logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-full
+          path: |
+            build/gate/*.log
+            build/gate/summary.txt
+            build/gate/bench-current.json
+          if-no-files-found: ignore
+
+  rust:
+    name: Rust (cargo test, offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo test
+        run: cargo test --offline --manifest-path proto/keel-dp/Cargo.toml
+
+  docs:
+    name: Docs and metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check documents
+        run: python3 tools/check_docs.py .
+
+      - name: Check metric catalog
+        run: python3 tools/check_metrics.py .

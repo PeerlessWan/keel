@@ -1,0 +1,17 @@
+# Keel C++ 代码风格：Google 基线 + 4 空格缩进（本项目显式覆盖 Google 的 2 空格）。
+BasedOnStyle: Google
+Language: Cpp
+
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+ConstructorInitializerIndentWidth: 4
+ColumnLimit: 100
+
+DerivePointerAlignment: false
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive

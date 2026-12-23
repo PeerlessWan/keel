@@ -1,0 +1,720 @@
+{
+  "schema": 2,
+  "generated_at": "2026-12-15T12:49:37Z",
+  "tool": "keel-bench-runner + bench/calibrate.py",
+  "calibration": {
+    "repeats": 10,
+    "rounds_per_repeat": 5,
+    "started_at": "2026-12-15T12:32:48Z",
+    "finished_at": "2026-12-15T12:49:37Z",
+    "method": "one binary, one machine, N sequential repeats; each repeat is already the median of its rounds; the baseline value is the median over repeats",
+    "noise_definition": "worst-case relative difference between any two repeats: (max-min)/min",
+    "gate_rule": "gate only if natural variation <= 30% and the threshold needed to clear it stays below 30%; threshold = max(history, noise x 1.25)",
+    "loadavg_1m": {
+      "min": 4.75,
+      "max": 9.26
+    },
+    "psi_some_avg10": {
+      "min": 0.0,
+      "max": 0.0
+    },
+    "note": "jetson AGX Thor; load+freq recorded per run"
+  },
+  "platform": {
+    "cpu": "NVIDIA Jetson AGX Thor Developer Kit",
+    "os": "Linux",
+    "compiler": "gcc 13.3 (aarch64)",
+    "arch": "aarch64",
+    "build": "Release -O2",
+    "rounds": 5,
+    "logical_cores": 14,
+    "pinned": false,
+    "priority": "none",
+    "conditions": "single-process, in-process ring, latest semantics",
+    "timer": "std::chrono::steady_clock",
+    "kernel": "6.8.12-tegra",
+    "machine": "aarch64",
+    "clocksource": "arch_sys_counter",
+    "virt": "none/kvm-guest",
+    "governor": "schedutil",
+    "snapshot_sha256": "e72702026e133796028161f2447814edeb8b556592ef84406ef9779f312b520c",
+    "runner_sha256": "8acdaf1895d067a5e2fff40566cd17a0d05730ecc017c2d1c204995da387234f",
+    "loadavg_at_start": "4.84 2.05 1.56 3/561 2122682",
+    "psi_cpu_some_avg10_at_start": "0.00",
+    "repeats": 10,
+    "calibrated_at": "2026-12-15T12:49:37Z",
+    "per_round_source": "repeat 4 (the repeat closest to the median of all repeats)"
+  },
+  "workloads": {
+    "W1": {
+      "payload_bytes": 64,
+      "subscribers": 1,
+      "rate_hz": 1000,
+      "duration_s": 10,
+      "rounds": 5,
+      "p50_ns": 458,
+      "p90_ns": 482,
+      "p99_ns": 500,
+      "p999_ns": 652,
+      "max_ns": 14444,
+      "jitter_p50_ns": 31,
+      "jitter_p99_ns": 142,
+      "jitter_p999_ns": 378,
+      "jitter_max_ns": 112717,
+      "samples_per_round": 10000,
+      "jitter_samples_per_round": 9999,
+      "samples_total": 49996,
+      "torn": 0,
+      "published_total": 50000,
+      "dropped_total": 0,
+      "elapsed_median_s": 10.0,
+      "conditions": "single-process, in-process ring, latest semantics",
+      "affinity": "none (scheduler may migrate writer/reader)",
+      "per_round": [
+        {
+          "p50_ns": 462,
+          "p90_ns": 490,
+          "p99_ns": 500,
+          "p999_ns": 694,
+          "max_ns": 13459,
+          "jitter_p999_ns": 348,
+          "samples": 10000,
+          "elapsed_s": 10.0
+        },
+        {
+          "p50_ns": 454,
+          "p90_ns": 482,
+          "p99_ns": 500,
+          "p999_ns": 545,
+          "max_ns": 2684,
+          "jitter_p999_ns": 187,
+          "samples": 10000,
+          "elapsed_s": 10.0
+        },
+        {
+          "p50_ns": 445,
+          "p90_ns": 481,
+          "p99_ns": 545,
+          "p999_ns": 685,
+          "max_ns": 973372,
+          "jitter_p999_ns": 891,
+          "samples": 9999,
+          "elapsed_s": 10.0
+        },
+        {
+          "p50_ns": 454,
+          "p90_ns": 482,
+          "p99_ns": 500,
+          "p999_ns": 573,
+          "max_ns": 19216,
+          "jitter_p999_ns": 299,
+          "samples": 10000,
+          "elapsed_s": 10.0
+        },
+        {
+          "p50_ns": 417,
+          "p90_ns": 546,
+          "p99_ns": 685,
+          "p999_ns": 741,
+          "max_ns": 589862,
+          "jitter_p999_ns": 374,
+          "samples": 9997,
+          "elapsed_s": 10.0
+        }
+      ],
+      "repeat_medians": {
+        "p50_ns": [
+          398,
+          454,
+          445,
+          454,
+          481,
+          481,
+          463,
+          463,
+          454,
+          463
+        ],
+        "p99_ns": [
+          435,
+          491,
+          500,
+          500,
+          509,
+          509,
+          500,
+          509,
+          500,
+          509
+        ]
+      },
+      "repeatability": {
+        "p50_ns": {
+          "n": 10,
+          "min": 398,
+          "max": 481,
+          "median": 458.5,
+          "mean": 455.6,
+          "stdev": 23.315,
+          "cv_pct": 5.12,
+          "worst_delta_pct": 20.85,
+          "worst_delta_ns": 83,
+          "trimmed_delta_pct": 8.09,
+          "max_over_median_pct": 4.91
+        },
+        "p99_ns": {
+          "n": 10,
+          "min": 435,
+          "max": 509,
+          "median": 500.0,
+          "mean": 496.2,
+          "stdev": 22.325,
+          "cv_pct": 4.5,
+          "worst_delta_pct": 17.01,
+          "worst_delta_ns": 74,
+          "trimmed_delta_pct": 3.67,
+          "max_over_median_pct": 1.8
+        },
+        "p90_ns": {
+          "n": 10,
+          "min": 417,
+          "max": 491,
+          "median": 481.5,
+          "mean": 475.9,
+          "stdev": 21.723,
+          "cv_pct": 4.56,
+          "worst_delta_pct": 17.75,
+          "worst_delta_ns": 74,
+          "trimmed_delta_pct": 4.03,
+          "max_over_median_pct": 1.97
+        },
+        "p999_ns": {
+          "n": 10,
+          "min": 518,
+          "max": 1194,
+          "median": 652.5,
+          "mean": 730.4,
+          "stdev": 247.088,
+          "cv_pct": 33.83,
+          "worst_delta_pct": 130.5,
+          "worst_delta_ns": 676,
+          "trimmed_delta_pct": 111.9,
+          "max_over_median_pct": 82.99
+        },
+        "max_ns": {
+          "n": 10,
+          "min": 1990,
+          "max": 538202,
+          "median": 14444.5,
+          "mean": 81380.1,
+          "stdev": 167784.803,
+          "cv_pct": 206.17,
+          "worst_delta_pct": 26945.33,
+          "worst_delta_ns": 536212,
+          "trimmed_delta_pct": 4842.09,
+          "max_over_median_pct": 3626.0
+        },
+        "jitter_p50_ns": {
+          "n": 10,
+          "min": 25,
+          "max": 34,
+          "median": 31.0,
+          "mean": 31.1,
+          "stdev": 2.601,
+          "cv_pct": 8.36,
+          "worst_delta_pct": 36.0,
+          "worst_delta_ns": 9,
+          "trimmed_delta_pct": 13.33,
+          "max_over_median_pct": 9.68
+        },
+        "jitter_p99_ns": {
+          "n": 10,
+          "min": 123,
+          "max": 568,
+          "median": 141.5,
+          "mean": 181.6,
+          "stdev": 135.981,
+          "cv_pct": 74.88,
+          "worst_delta_pct": 361.79,
+          "worst_delta_ns": 445,
+          "trimmed_delta_pct": 14.39,
+          "max_over_median_pct": 301.41
+        },
+        "jitter_p999_ns": {
+          "n": 10,
+          "min": 179,
+          "max": 19583,
+          "median": 377.5,
+          "mean": 2299.1,
+          "stdev": 6075.731,
+          "cv_pct": 264.27,
+          "worst_delta_pct": 10840.22,
+          "worst_delta_ns": 19404,
+          "trimmed_delta_pct": 320.67,
+          "max_over_median_pct": 5087.55
+        }
+      },
+      "gating": {
+        "p50_ns": {
+          "gated": false,
+          "noise_pct": 20.85,
+          "reason": "clearing the natural variation needs a 30% threshold, which is as wide as the regressions this gate must catch (>= 30%)"
+        },
+        "p99_ns": {
+          "gated": true,
+          "noise_pct": 17.01,
+          "limit_pct": 25.0,
+          "limit_ns": 93,
+          "basis": "max(15%, 17.0% noise x 1.25) -> 25%; absolute floor max(74 ns noise x 1.25, 20 ns) -> 93 ns"
+        }
+      }
+    },
+    "W3": {
+      "payload_bytes": 4096,
+      "subscribers": 4,
+      "rate_hz": 10000,
+      "duration_s": 5,
+      "rounds": 5,
+      "p50_ns": 1115,
+      "p90_ns": 1240,
+      "p99_ns": 1426,
+      "p999_ns": 3106,
+      "max_ns": 95225,
+      "jitter_p50_ns": 90,
+      "jitter_p99_ns": 540,
+      "jitter_p999_ns": 4404,
+      "jitter_max_ns": 1786356,
+      "samples_per_round": 199935,
+      "jitter_samples_per_round": 199931,
+      "samples_total": 999466,
+      "torn": 0,
+      "published_total": 250000,
+      "dropped_total": 0,
+      "elapsed_median_s": 5.0,
+      "conditions": "single-process, in-process ring, latest semantics",
+      "affinity": "none (scheduler may migrate writer/reader)",
+      "per_round": [
+        {
+          "p50_ns": 1120,
+          "p90_ns": 1231,
+          "p99_ns": 1360,
+          "p999_ns": 2074,
+          "max_ns": 76272,
+          "jitter_p999_ns": 4329,
+          "samples": 199991,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 1129,
+          "p90_ns": 1250,
+          "p99_ns": 1444,
+          "p999_ns": 2740,
+          "max_ns": 87436,
+          "jitter_p999_ns": 2912,
+          "samples": 199979,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 1130,
+          "p90_ns": 1277,
+          "p99_ns": 1454,
+          "p999_ns": 6183,
+          "max_ns": 83982,
+          "jitter_p999_ns": 7631,
+          "samples": 199935,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 1120,
+          "p90_ns": 1222,
+          "p99_ns": 1360,
+          "p999_ns": 5276,
+          "max_ns": 298712,
+          "jitter_p999_ns": 20379,
+          "samples": 199687,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 1129,
+          "p90_ns": 1240,
+          "p99_ns": 1407,
+          "p999_ns": 2490,
+          "max_ns": 189941,
+          "jitter_p999_ns": 5067,
+          "samples": 199874,
+          "elapsed_s": 5.0
+        }
+      ],
+      "repeat_medians": {
+        "p50_ns": [
+          1213,
+          1092,
+          1110,
+          1129,
+          1138,
+          1093,
+          1092,
+          1101,
+          1120,
+          1120
+        ],
+        "p99_ns": [
+          1630,
+          1472,
+          1500,
+          1407,
+          1462,
+          1425,
+          1379,
+          1424,
+          1426,
+          1388
+        ]
+      },
+      "repeatability": {
+        "p50_ns": {
+          "n": 10,
+          "min": 1092,
+          "max": 1213,
+          "median": 1115.0,
+          "mean": 1120.8,
+          "stdev": 36.218,
+          "cv_pct": 3.23,
+          "worst_delta_pct": 11.08,
+          "worst_delta_ns": 121,
+          "trimmed_delta_pct": 4.21,
+          "max_over_median_pct": 8.79
+        },
+        "p99_ns": {
+          "n": 10,
+          "min": 1379,
+          "max": 1630,
+          "median": 1425.5,
+          "mean": 1451.3,
+          "stdev": 73.122,
+          "cv_pct": 5.04,
+          "worst_delta_pct": 18.2,
+          "worst_delta_ns": 251,
+          "trimmed_delta_pct": 8.07,
+          "max_over_median_pct": 14.35
+        },
+        "p90_ns": {
+          "n": 10,
+          "min": 1176,
+          "max": 1426,
+          "median": 1239.5,
+          "mean": 1249.4,
+          "stdev": 69.262,
+          "cv_pct": 5.54,
+          "worst_delta_pct": 21.26,
+          "worst_delta_ns": 250,
+          "trimmed_delta_pct": 7.94,
+          "max_over_median_pct": 15.05
+        },
+        "p999_ns": {
+          "n": 10,
+          "min": 1796,
+          "max": 13718,
+          "median": 3106.0,
+          "mean": 4072.9,
+          "stdev": 3433.265,
+          "cv_pct": 84.3,
+          "worst_delta_pct": 663.81,
+          "worst_delta_ns": 11922,
+          "trimmed_delta_pct": 39.81,
+          "max_over_median_pct": 341.66
+        },
+        "max_ns": {
+          "n": 10,
+          "min": 57473,
+          "max": 227263,
+          "median": 95225.0,
+          "mean": 114556.2,
+          "stdev": 51245.688,
+          "cv_pct": 44.73,
+          "worst_delta_pct": 295.43,
+          "worst_delta_ns": 169790,
+          "trimmed_delta_pct": 110.64,
+          "max_over_median_pct": 138.66
+        },
+        "jitter_p50_ns": {
+          "n": 10,
+          "min": 78,
+          "max": 151,
+          "median": 90.0,
+          "mean": 98.9,
+          "stdev": 20.744,
+          "cv_pct": 20.97,
+          "worst_delta_pct": 93.59,
+          "worst_delta_ns": 73,
+          "trimmed_delta_pct": 25.58,
+          "max_over_median_pct": 67.78
+        },
+        "jitter_p99_ns": {
+          "n": 10,
+          "min": 467,
+          "max": 642,
+          "median": 540.0,
+          "mean": 542.2,
+          "stdev": 51.575,
+          "cv_pct": 9.51,
+          "worst_delta_pct": 37.47,
+          "worst_delta_ns": 175,
+          "trimmed_delta_pct": 22.79,
+          "max_over_median_pct": 18.89
+        },
+        "jitter_p999_ns": {
+          "n": 10,
+          "min": 2058,
+          "max": 99556,
+          "median": 4404.5,
+          "mean": 14577.8,
+          "stdev": 30001.005,
+          "cv_pct": 205.8,
+          "worst_delta_pct": 4737.51,
+          "worst_delta_ns": 97498,
+          "trimmed_delta_pct": 327.09,
+          "max_over_median_pct": 2160.32
+        }
+      },
+      "gating": {
+        "p50_ns": {
+          "gated": true,
+          "noise_pct": 11.08,
+          "limit_pct": 15.0,
+          "limit_ns": 152,
+          "basis": "max(10%, 11.1% noise x 1.25) -> 15%; absolute floor max(121 ns noise x 1.25, 20 ns) -> 152 ns"
+        },
+        "p99_ns": {
+          "gated": true,
+          "noise_pct": 18.2,
+          "limit_pct": 25.0,
+          "limit_ns": 314,
+          "basis": "max(15%, 18.2% noise x 1.25) -> 25%; absolute floor max(251 ns noise x 1.25, 20 ns) -> 314 ns"
+        }
+      }
+    },
+    "W2": {
+      "payload_bytes": 1048576,
+      "subscribers": 1,
+      "rate_hz": 10,
+      "duration_s": 5,
+      "rounds": 5,
+      "p50_ns": 95461,
+      "p90_ns": 108920,
+      "p99_ns": 117768,
+      "p999_ns": 117768,
+      "max_ns": 117768,
+      "jitter_p50_ns": 3350,
+      "jitter_p99_ns": 25330,
+      "jitter_p999_ns": 25330,
+      "jitter_max_ns": 22219,
+      "samples_per_round": 50,
+      "jitter_samples_per_round": 49,
+      "samples_total": 250,
+      "torn": 0,
+      "published_total": 250,
+      "dropped_total": 0,
+      "elapsed_median_s": 5.0,
+      "conditions": "single-process, in-process ring, latest semantics",
+      "affinity": "none (scheduler may migrate writer/reader)",
+      "per_round": [
+        {
+          "p50_ns": 111613,
+          "p90_ns": 117325,
+          "p99_ns": 127044,
+          "p999_ns": 127044,
+          "max_ns": 127044,
+          "jitter_p999_ns": 22219,
+          "samples": 50,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 112103,
+          "p90_ns": 118936,
+          "p99_ns": 129672,
+          "p999_ns": 129672,
+          "max_ns": 129672,
+          "jitter_p999_ns": 18563,
+          "samples": 50,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 108966,
+          "p90_ns": 114853,
+          "p99_ns": 117695,
+          "p999_ns": 117695,
+          "max_ns": 117695,
+          "jitter_p999_ns": 15082,
+          "samples": 50,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 113742,
+          "p90_ns": 120777,
+          "p99_ns": 137004,
+          "p999_ns": 137004,
+          "max_ns": 137004,
+          "jitter_p999_ns": 29801,
+          "samples": 50,
+          "elapsed_s": 5.0
+        },
+        {
+          "p50_ns": 108763,
+          "p90_ns": 116204,
+          "p99_ns": 118491,
+          "p999_ns": 118491,
+          "max_ns": 118491,
+          "jitter_p999_ns": 24598,
+          "samples": 50,
+          "elapsed_s": 5.0
+        }
+      ],
+      "repeat_medians": {
+        "p50_ns": [
+          83678,
+          89712,
+          83465,
+          111613,
+          104597,
+          101394,
+          90777,
+          88121,
+          100145,
+          102884
+        ],
+        "p99_ns": [
+          104457,
+          111772,
+          110086,
+          127044,
+          126738,
+          115223,
+          131923,
+          106606,
+          120314,
+          128784
+        ]
+      },
+      "repeatability": {
+        "p50_ns": {
+          "n": 10,
+          "min": 83465,
+          "max": 111613,
+          "median": 95461.0,
+          "mean": 95638.6,
+          "stdev": 9706.178,
+          "cv_pct": 10.15,
+          "worst_delta_pct": 33.72,
+          "worst_delta_ns": 28148,
+          "trimmed_delta_pct": 25.0,
+          "max_over_median_pct": 16.92
+        },
+        "p99_ns": {
+          "n": 10,
+          "min": 104457,
+          "max": 131923,
+          "median": 117768.5,
+          "mean": 118294.7,
+          "stdev": 9972.988,
+          "cv_pct": 8.43,
+          "worst_delta_pct": 26.29,
+          "worst_delta_ns": 27466,
+          "trimmed_delta_pct": 20.8,
+          "max_over_median_pct": 12.02
+        },
+        "p90_ns": {
+          "n": 10,
+          "min": 97469,
+          "max": 118343,
+          "median": 108919.5,
+          "mean": 107959.7,
+          "stdev": 7930.396,
+          "cv_pct": 7.35,
+          "worst_delta_pct": 21.42,
+          "worst_delta_ns": 20874,
+          "trimmed_delta_pct": 19.07,
+          "max_over_median_pct": 8.65
+        },
+        "p999_ns": {
+          "n": 10,
+          "min": 104457,
+          "max": 131923,
+          "median": 117768.5,
+          "mean": 118294.7,
+          "stdev": 9972.988,
+          "cv_pct": 8.43,
+          "worst_delta_pct": 26.29,
+          "worst_delta_ns": 27466,
+          "trimmed_delta_pct": 20.8,
+          "max_over_median_pct": 12.02
+        },
+        "max_ns": {
+          "n": 10,
+          "min": 104457,
+          "max": 131923,
+          "median": 117768.5,
+          "mean": 118294.7,
+          "stdev": 9972.988,
+          "cv_pct": 8.43,
+          "worst_delta_pct": 26.29,
+          "worst_delta_ns": 27466,
+          "trimmed_delta_pct": 20.8,
+          "max_over_median_pct": 12.02
+        },
+        "jitter_p50_ns": {
+          "n": 10,
+          "min": 2644,
+          "max": 4411,
+          "median": 3350.5,
+          "mean": 3321.4,
+          "stdev": 606.082,
+          "cv_pct": 18.25,
+          "worst_delta_pct": 66.83,
+          "worst_delta_ns": 1767,
+          "trimmed_delta_pct": 48.95,
+          "max_over_median_pct": 31.65
+        },
+        "jitter_p99_ns": {
+          "n": 10,
+          "min": 13860,
+          "max": 32715,
+          "median": 25329.5,
+          "mean": 25188.6,
+          "stdev": 5418.37,
+          "cv_pct": 21.51,
+          "worst_delta_pct": 136.04,
+          "worst_delta_ns": 18855,
+          "trimmed_delta_pct": 41.16,
+          "max_over_median_pct": 29.16
+        },
+        "jitter_p999_ns": {
+          "n": 10,
+          "min": 13860,
+          "max": 32715,
+          "median": 25329.5,
+          "mean": 25188.6,
+          "stdev": 5418.37,
+          "cv_pct": 21.51,
+          "worst_delta_pct": 136.04,
+          "worst_delta_ns": 18855,
+          "trimmed_delta_pct": 41.16,
+          "max_over_median_pct": 29.16
+        }
+      },
+      "gating": {
+        "p50_ns": {
+          "gated": false,
+          "noise_pct": 33.72,
+          "reason": "natural variation 34% > 30%: the metric is dominated by the environment, not the code"
+        },
+        "p99_ns": {
+          "gated": false,
+          "noise_pct": 26.29,
+          "reason": "clearing the natural variation needs a 35% threshold, which is as wide as the regressions this gate must catch (>= 30%)"
+        }
+      }
+    }
+  },
+  "note": "单进程机制测量，非 IPC；每个负载的延迟为 N 轮中位数，基线值为 M 次重复的中位数"
+}

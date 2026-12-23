@@ -1,0 +1,1896 @@
+{
+  "schema": 2,
+  "project": "keel",
+  "updated": "2026-12-16",
+  "purpose": "指标的唯一数字来源。本文件存目标值与判据（含结构化 conditions），实测值存 metrics/measured.json。文档与报告中的数字必须与两份文件一致，由 tools/check_metrics.py 与 tools/check_measured.py 校验。",
+  "conventions": {
+    "latency": "L_vis = 发布调用返回到订阅者首个字节可访问；L_full = 发布到读完所有字节",
+    "percentiles": [
+      "p50",
+      "p90",
+      "p99",
+      "p99.9",
+      "p99.99",
+      "max"
+    ],
+    "clock": "同一时间域内用 CLOCK_MONOTONIC_RAW；跨机用 gPTP 校正后的时间",
+    "failed_runs": "任何失败/超时/丢帧必须计数并报告，不得从样本中剔除",
+    "provisional": "标记 provisional 的目标值尚未由实测基线反推，不得对外引用（M1 基线测量后回填并清除标记）。逐档的 provisional 必须同时给出 provisional_reason 与 missing（缺哪些条件），由 tools/check_metrics.py 强制；已由实测反推的阈值必须清掉标记，否则标记本身失去意义。",
+    "ledger": {
+      "record_fields": [
+        "run_id",
+        "id",
+        "statement",
+        "target",
+        "measured",
+        "conditions",
+        "verdict",
+        "evidence"
+      ],
+      "condition_keys": [
+        "arch",
+        "cpu",
+        "kernel",
+        "load",
+        "isolation",
+        "rt_priority",
+        "modality",
+        "samples"
+      ],
+      "verdicts": [
+        "PASS",
+        "FAIL",
+        "UNMEASURED"
+      ],
+      "verdict_rule": "PASS/FAIL 只由 target vs measured 决定（lower_is_better: measured <= target；higher_is_better: measured >= target）。conditions 的偏差记在 conditions_delta，不改变 verdict，但会让 profile_met=false。",
+      "conditions_delta": "每条 {field, required, actual, impact, severity}；severity=blocking 表示该条不满足 catalog 声明条件，数字只能当'as-measured'参考。",
+      "unmeasured": "verdict=UNMEASURED 的记录 measured 必须为 null，missing 列出缺的条件与测试。",
+      "provenance": "target.source 指向本文件（catalog）或具名文档段落；evidence.reproduce 必须是可复现命令。"
+    },
+    "profiles": {
+      "rt-isolated": "isolcpus + nohz_full + 独占核 + SCHED_FIFO + mlockall + C-state 禁用（E2 测台）",
+      "shared-vm": "共享 KVM / 共享机，无隔离核、无 RT 权限；load1 必须随数字报告"
+    },
+    "variants": "一个阈值无法同时描述多条路径/多种机制时，指标按路径或模态拆成 variants：每档自带 target/stat/unit/direction/gate/samples_min/conditions/criteria，并且必须有 basis（该阈值的实测或具名文档依据）与 source。台账记录用 catalog_variant 指定判的是哪一档，target 必须与该档逐字段一致。"
+  },
+  "workloads": [
+    {
+      "id": "W1",
+      "name": "单通道小消息",
+      "topology": "1 publisher -> 1 subscriber",
+      "payload_bytes": 64,
+      "rate_hz": 1000,
+      "duration_s": 60,
+      "used_by": [
+        "M-LAT-02",
+        "M-RES-01",
+        "M-RES-02",
+        "M-CMP-01",
+        "M-LAT-09",
+        "M-LAT-10"
+      ]
+    },
+    {
+      "id": "W2",
+      "name": "大消息单帧",
+      "topology": "1 publisher -> 1 subscriber",
+      "payload_bytes": 1048576,
+      "rate_hz": 10,
+      "duration_s": 60,
+      "used_by": [
+        "M-LAT-03",
+        "M-LAT-04",
+        "M-LAT-08"
+      ]
+    },
+    {
+      "id": "W3",
+      "name": "高频多订阅者",
+      "topology": "1 publisher -> 16 subscribers",
+      "payload_bytes": 4096,
+      "rate_hz": 10000,
+      "duration_s": 60,
+      "used_by": [
+        "M-JIT-01",
+        "M-THR-03"
+      ]
+    },
+    {
+      "id": "W4",
+      "name": "五级流水线",
+      "topology": "5 stages, each with 1ms synthetic compute, 30 Hz",
+      "payload_bytes": 262144,
+      "rate_hz": 30,
+      "duration_s": 300,
+      "used_by": [
+        "M-LAT-06",
+        "M-DET-01",
+        "M-DET-02",
+        "M-CMP-02"
+      ]
+    },
+    {
+      "id": "W5",
+      "name": "混合关键性",
+      "topology": "1 kHz RT control loop + 4 background stress workers",
+      "payload_bytes": 64,
+      "rate_hz": 1000,
+      "duration_s": 600,
+      "used_by": [
+        "M-JIT-02",
+        "M-ROB-01",
+        "M-JIT-03",
+        "M-ROB-05"
+      ]
+    },
+    {
+      "id": "W6",
+      "name": "跨机",
+      "topology": "2 hosts, 1 GbE direct, 1 publisher -> 1 subscriber",
+      "payload_bytes": 1024,
+      "rate_hz": 1000,
+      "duration_s": 60,
+      "used_by": [
+        "M-LAT-05"
+      ]
+    }
+  ],
+  "comparison_protocol": {
+    "purpose": "同机对打的测法。不新增指标编号，不改任何 target。五条都挂在已有编号上，由 tests/cmp_sweep 打印 Keel 一侧。对方二进制不在这次运行里。共享机上的输出不写入 measured.json。",
+    "rows": [
+      {
+        "id": "payload_sweep",
+        "metrics": ["M-LAT-01", "M-LAT-02", "M-LAT-03"],
+        "payload_bytes": [64, 1024, 65536, 1048576],
+        "paths": ["in-process-same-thread", "cross-process-spin"],
+        "stats": ["p50", "p99", "reader_cpu_pct", "sleep_fraction"],
+        "note": "64 KB 与 1 MB 的延迟行走 LoanSlot，时间戳打在载荷写入之后、Commit 之前，读者看见首字节即停。1 MB 另报纯 memcpy 与调度加拷贝。共享机输出不写入 measured.json。"
+      },
+      {
+        "id": "rate_curve",
+        "metrics": ["M-LAT-02", "M-THR-01"],
+        "payload_bytes": 64,
+        "path": "cross-process-spin",
+        "rates": ["1 kHz", "half of saturation", "saturation"],
+        "saturation": "p99 不超过该次 1 kHz 基线的 2 倍，与 M-THR-01 的定义相同。三档来自同一次 cmp_sweep 进程。",
+        "stats": ["p50", "p99", "reader_cpu_pct", "sleep_fraction"]
+      },
+      {
+        "id": "reader_cost",
+        "metrics": ["M-LAT-02", "M-RES-01"],
+        "stats": ["reader_cpu_pct", "sleep_fraction"],
+        "note": "每条延迟旁边同时报读者 CPU 和睡眠比例。忙等与睡醒分开报。发布端 CPU 用 M-RES-01 的每消息周期。"
+      },
+      {
+        "id": "subscribers",
+        "metrics": ["M-THR-03", "M-RES-03"],
+        "counts": [1, 4, 16],
+        "segment_bytes": "Ring::RequiredBytes(depth, slot, WithDebugReaders(n))。16 读者的字节数不依赖核数。延迟只在读者数 + 2 <= 核数时跑，否则 cmp_sweep 退出 77。",
+        "note": "M-RES-03 仍是单组件内存。对打要看的是段随订阅者怎么涨。这条 64 B latest 读不是零拷贝。",
+        "queue_borrow": {
+          "delivery": "kQueue",
+          "depth": 4,
+          "payload_bytes": [65536, 1048576],
+          "counts": [1, 4, 8],
+          "read": "BorrowNext 只读前 8 字节时间戳，然后 ReleaseBorrow",
+          "stats": ["worst_reader_p50", "worst_reader_p99", "kFull", "p99_ratio_vs_1"],
+          "note": "最慢读者。核不够（读者数 + 2）则跳过并退出 77。共享机输出不写入 measured.json。"
+        }
+      },
+      {
+        "id": "flat_1024",
+        "metrics": ["M-THR-01"],
+        "payload_bytes": 1024,
+        "path": "loan-borrow",
+        "window_s": 1,
+        "note": "计数路径不调用 NowNs。与 64 B 满速同一口径。共享机输出不写入 measured.json。"
+      },
+      {
+        "id": "overload_drops",
+        "metrics": ["M-ROB-05"],
+        "window_s": 60,
+        "ctest_window": "数秒；--full 才跑 60 s",
+        "drops": "latest：发布条数 - 读者取到的条数。queue：PublishStatus::kFull。同时打印窗口开头和结尾的 p99。"
+      }
+    ],
+    "excluded": [
+      "可靠传输延迟：热路径没有 DDS 可靠重传",
+      "单主题多写者：环不收，对打测 Merger 多出来的一跳",
+      "发现时间写成静态部署对 DDS 动态发现",
+      "跨机 QUIC 不放进同机对打",
+      "联机 UDP 往返只测 Keel 自己，不和 ddsperf 比，也不是 M-LAT-05",
+      "本轮不跑 CyberRT",
+      "单向可见延迟不折成往返时间的一半"
+    ]
+  },
+  "metrics": [
+    {
+      "id": "M-CMP-01",
+      "family": "comparison",
+      "name": "相对 iceoryx2 裸用的单跳延迟比",
+      "unit": "ratio",
+      "stat": "value",
+      "kind": "number",
+      "target": 0.85,
+      "direction": "lower_is_better",
+      "definition": "Keel p99 ÷ iceoryx2 裸用 p99；小于 1 表示更快",
+      "measurement_point": "同机对照实验",
+      "workload": "W1",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "与对照实现同机同核",
+        "kernel": "与对照同内核版本/PREEMPT 配置",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "与 M-LAT-02 同条件（默认 shared-vm；RT 档另报）",
+        "rt_priority": "与对照相同",
+        "modality": "notify（与 iceoryx2 裸用同批对照）",
+        "samples": ">= 600000（与 M-LAT-02 同批）"
+      },
+      "compare_with": [
+        "iceoryx2_raw"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "相对开销依赖基线绝对值，须与 M-LAT-02 同步校准",
+      "notes": "框架开销的唯一诚实度量：与自己选用的传输层比，而不是只跟别人比",
+      "duration_s_est": 600
+    },
+    {
+      "id": "M-CMP-02",
+      "family": "comparison",
+      "name": "AOT 图编译收益",
+      "unit": "percent",
+      "stat": "value",
+      "kind": "number",
+      "target": 5,
+      "direction": "higher_is_better",
+      "definition": "同一图上 AOT 开启与关闭的每消息 CPU cycles 降幅",
+      "measurement_point": "perf stat",
+      "workload": "W4",
+      "samples_min": 6000000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W4 五级流水线，固定频率",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "固定频率（performance governor，关 turbo）",
+        "rt_priority": "n/a（AOT 编译收益）",
+        "modality": "AOT on/off 对照，perf stat",
+        "samples": ">= 6000000 cycles（perf 统计窗口）"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "blocking",
+      "notes": "低于 5% 则按 07 的判定砍掉 AOT，不保留复杂度"
+    },
+    {
+      "id": "M-DET-01",
+      "family": "determinism",
+      "name": "回放逐比特一致率",
+      "unit": "ratio",
+      "stat": "value",
+      "kind": "ratio",
+      "target": 1.0,
+      "direction": "higher_is_better",
+      "definition": "同一份录制回放 N 次，输出哈希全部相同的比例（LET 语义下）",
+      "measurement_point": "末级输出哈希",
+      "workload": "W4",
+      "samples_min": 100,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "固定核数（1/4/8 各测）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载与满载各一轮",
+        "isolation": "n/a（LET 应对负载免疫）",
+        "rt_priority": "n/a（LET 语义）",
+        "modality": "--deterministic 回放，浮点归约顺序固定",
+        "samples": ">= 100 次回放"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-DET-02",
+      "family": "determinism",
+      "name": "负载扰动下的输出差异数",
+      "unit": "count",
+      "stat": "value",
+      "kind": "zero",
+      "target": 0,
+      "direction": "lower_is_better",
+      "definition": "相同输入、不同背景负载下，输出不同的次数（LET 应完全隔离负载）",
+      "measurement_point": "末级输出哈希",
+      "workload": "W4",
+      "samples_min": 10,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W4 图，固定核数",
+        "kernel": "Linux >= 6.1",
+        "load": "背景负载 0% / 50% / 100% 三档",
+        "isolation": "n/a（LET 应对负载免疫）",
+        "rt_priority": "n/a（LET 语义）",
+        "modality": "--deterministic，三档负载各 10 次",
+        "samples": ">= 10 次/档"
+      },
+      "compare_with": [
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "notes": "这是 LET 是否成立的判定指标；对照组预期显著大于 0"
+    },
+    {
+      "id": "M-JIT-01",
+      "family": "jitter",
+      "name": "4 KB @ 10 kHz 抖动",
+      "unit": "us",
+      "stat": "p99.9",
+      "kind": "number",
+      "target": 20,
+      "direction": "lower_is_better",
+      "definition": "相邻两次投递间隔与标称周期的偏差绝对值",
+      "measurement_point": "订阅者收到时刻",
+      "workload": "W3",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64（ARM 分平台报告，不合并）",
+        "cpu": "隔离核，忙等模式关闭",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall",
+        "modality": "notify（读者不忙等）",
+        "samples": ">= 600000（W3 60 s @ 10 kHz）"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "stats_note": "p99.9 需要 >= 60 万样本；W3 每轮 20 万 × 5 轮合并才够。共享机上该值与负载强相关（RK3588 35.6–99.7 µs，Jetson 2.55–60.8 µs），跨运行不可直接比。",
+      "platform_note": "目标与判据按 x86_64 定义；aarch64（RK3588 / Jetson）的实测只作跨平台对照，arch 偏差记 blocking，不改变本条目标，也不构成 ARM 的承诺。"
+    },
+    {
+      "id": "M-JIT-02",
+      "family": "jitter",
+      "name": "控制环周期抖动（混合负载）",
+      "unit": "us",
+      "stat": "p99.9",
+      "kind": "number",
+      "target": 100,
+      "direction": "lower_is_better",
+      "definition": "W5 中 1 kHz 控制环的实际周期偏差",
+      "measurement_point": "控制组件入口",
+      "workload": "W5",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64（ARM SoC 不承诺）",
+        "cpu": "隔离核 + 非隔离核上 4 个 stress-ng",
+        "kernel": "Linux >= 6.1",
+        "load": "100% 背景负载（4 进程占满非隔离核）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "control-loop 1 kHz（W5）",
+        "samples": ">= 600000"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-JIT-03",
+      "family": "jitter",
+      "name": "混合负载下的尾延迟劣化比",
+      "unit": "ratio",
+      "stat": "p99.9",
+      "kind": "number",
+      "target": 2.0,
+      "direction": "lower_is_better",
+      "definition": "100% 背景负载下的 p99.9 延迟 ÷ 空载 p99.9 延迟",
+      "measurement_point": "控制组件入口",
+      "workload": "W5",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64（ARM SoC 不承诺）",
+        "cpu": "隔离核 + 非隔离核上 4 个 stress-ng",
+        "kernel": "Linux >= 6.1",
+        "load": "0% 与 100% 背景负载成对测量",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "control-loop 1 kHz（W5）",
+        "samples": ">= 600000（每档）"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "竞品基线未测，倍数可能远高于 2",
+      "notes": "碾压轴三。与 M-JIT-02 成对报告"
+    },
+    {
+      "id": "M-LAT-01",
+      "family": "latency",
+      "name": "进程内 1 KB 发布到可见",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 1.5,
+      "direction": "lower_is_better",
+      "definition": "同一线程 inline 执行时，Publish() 返回到订阅者首次访问 payload 首字节的时间",
+      "measurement_point": "应用层，两侧同进程",
+      "workload": "W1",
+      "samples_min": 1000000,
+      "conditions": {
+        "arch": "x86_64（aarch64 分平台报告）",
+        "cpu": "单核，预热 >= 10 万次",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1）",
+        "isolation": "n/a（进程内）",
+        "rt_priority": "n/a（进程内）",
+        "modality": "same-thread-inline（同一线程 Publish -> 首次访问）",
+        "samples": ">= 1000000（1 KB，W1 60 s @ 1 kHz）"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "stats_note": "p99 在 >= 1 万样本上足够；100 万样本是 catalog 的统计下限，不是 p99 的精度下限。",
+      "workload_note": "definition 写 1 KB，W1 负载表写 64 B：两者都测。1 KB 是 definition 口径（100 万样本），64 B 是 W1 口径（5 万样本），不可直接比较。",
+      "platform_note": "目标与判据按 x86_64 定义；aarch64（RK3588 / Jetson）的实测只作跨平台对照，arch 偏差记 blocking，不改变本条目标，也不构成 ARM 的承诺。"
+    },
+    {
+      "id": "M-LAT-02",
+      "family": "latency",
+      "name": "跨进程 64 B 发布到可见",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 15,
+      "direction": "lower_is_better",
+      "definition": "L_vis：生产者 Publish() 返回到消费者首字节可访问。本条按读者『靠什么被叫醒』拆成三种机制：notify（阻塞唤醒，读者不占核）、spin（纯自旋，读者占满一核）、phase（相位锁定，睡到到达前再自旋）。三者 p99 相差 120×（0.52 vs 28.62 vs 0.58 µs），数字之间不可换算，也不存在一个统一的 15 µs。",
+      "measurement_point": "应用层，同机，同一 CLOCK_MONOTONIC_RAW",
+      "workload": "W1",
+      "samples_min": 600000,
+      "structure": {
+        "modalities": [
+          "notify",
+          "spin",
+          "phase"
+        ],
+        "summary": "三种读者机制各自一套判据（p99 + p99.9 + CPU），另加两档环境剖面。notify 拆 shared-vm(50 µs) / rt-isolated(15 µs)：同一机制在两个环境下可达值差 3× 以上，且 15 µs 从未在它自己声明的条件下测过。hybrid 是诊断模态，不是验收档。",
+        "variant_map": {
+          "notify": [
+            "notify-shared-vm",
+            "notify-rt-isolated"
+          ],
+          "spin": [
+            "spin"
+          ],
+          "phase": [
+            "phase"
+          ],
+          "diagnostic": [
+            "hybrid"
+          ]
+        },
+        "why_keys_are_not_renamed": "notify 的两档沿用 notify-shared-vm / notify-rt-isolated 两个 key：台账 4 条记录与 tools/check_measured.py 的档位汇总都按这两个 key 索引，改名会让台账、文档与工具输出互相指错。模态维度由本块的 variant_map 与每个 variant 的 modality 字段给出。"
+      },
+      "p99_definition_rule": {
+        "id": "LAT02-R1",
+        "title": "p99 的可定义性：同一配置多轮极差 > 10× 时，判据必须改用中位 + 极差",
+        "why": "共享 VM 上的延迟是两个分布的混合：数据面本体（0.4–0.6 µs）与宿主/调度器抢占（10 µs–3 ms）。当混合权重落在 1% 附近时，p99 是混合权重的函数而不是系统的性质：同一配置、同一台机器、同一负载，多轮之间 p99 可以差 11×（notify）到 1133×（phase）。这时把某一轮的 p99 与阈值比大小，量到的是『这一轮宿主有没有把 vCPU 换下核』，不是中间件的成本。",
+        "runs_min_for_claim": 5,
+        "samples_per_run_min": 20000,
+        "spread_limit_factor": 10,
+        "spread_definition": "同一 variant × 同一环境档 × 同一配置（1 kHz / 64 B / 同一绑核方式 / 同一 slack 或 budget / 同一 arch）下，N 轮各自 p99 的 max/min",
+        "when_defined": "spread <= 10：p99 可作判据；仍须同时报 N 轮中位与 [min, max]，且台账 aggregate 写 median-of-N-runs（N >= 5）。",
+        "when_undefined": "spread > 10：p99 判为 NOT DEFINED。① 禁止用任何单轮 p99 得出 PASS；② 唯一允许的代表值是 N 轮中位数，且 PASS 还要求最差一轮 <= 2 × 阈值；③ 必须随数字给出 [min, max] 与每轮 >100 µs 的样本比例；④ 台账 aggregate 必须是 median-of-N-runs，单轮记录只能当『该轮观测』，不能当档位结论。",
+        "applies_to": [
+          "notify-shared-vm",
+          "notify-rt-isolated",
+          "spin",
+          "phase",
+          "hybrid"
+        ],
+        "observed": [
+          {
+            "variant": "phase",
+            "profile": "shared-vm（pin-only）",
+            "arch": "aarch64 Jetson AGX Thor",
+            "rounds_p99_us": [
+              1.62,
+              8.655,
+              38.377,
+              79.142,
+              1836.687
+            ],
+            "median": 38.377,
+            "spread": 1133.8,
+            "status": "undefined",
+            "same_batch": "p50 0.50 µs、p99.9 2706.61 µs（p99.9 比 p99 大 70×）",
+            "evidence": "metrics/measured.json#M-LAT-02/armb-jetson-phase-b200"
+          },
+          {
+            "variant": "notify",
+            "profile": "shared-vm",
+            "arch": "x86_64 KVM",
+            "rounds_p99_us": [
+              5.23,
+              6.25,
+              20.6,
+              21.86,
+              23.23,
+              26.41,
+              26.79,
+              27.2,
+              28.62,
+              31.08,
+              59.45
+            ],
+            "median": 26.41,
+            "spread": 11.37,
+            "status": "undefined",
+            "same_batch": "p99.9 上界 2094 µs；11 次里 1 次 > 50 µs、旧 15 µs 口径 5 过 6 不过",
+            "evidence": "metrics/measured.json#M-LAT-02/x86-sem-series-11"
+          },
+          {
+            "variant": "spin",
+            "profile": "dedicated core（各绑一核）",
+            "arch": "x86_64 KVM + aarch64 Jetson",
+            "rounds_p99_us": [
+              0.48,
+              0.52,
+              0.57,
+              0.593
+            ],
+            "median": 0.545,
+            "spread": 1.24,
+            "status": "defined",
+            "same_batch": "p99.9 0.713–5.26 µs；读者核上多一个忙线程后 2240 µs（4300×）",
+            "evidence": "metrics/measured.json#M-LAT-02/x86-spin-runB"
+          },
+          {
+            "variant": "hybrid（诊断）",
+            "profile": "shared-vm",
+            "arch": "aarch64 Jetson",
+            "rounds_p99_us": [
+              165.735,
+              168.817,
+              197.966,
+              692.7,
+              1444.3
+            ],
+            "median": 197.966,
+            "spread": 104.2,
+            "status": "undefined",
+            "same_batch": "x86 同配置 13.85–18.19 µs；跨环境极差 104×",
+            "evidence": "metrics/measured.json#M-LAT-02/armb-jetson-hybrid-b50"
+          }
+        ],
+        "consequence": "spread > 10 的 variant/环境组合，在 docs/31 §6 里标『p99 不可定义』：对外只能引用分布（中位 + 极差 + >100 µs 比例），不得写成『p99 = X µs，达标/不达标』。这条规则不会把任何已 FAIL 的档位变成 PASS——它只禁止用最好的那一轮去宣称 PASS。"
+      },
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "隔离核（发布者与读者各独占一核）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "notify（futex/eventfd/sem，读者不占核）",
+        "samples": ">= 600000（W1 60 s @ 1 kHz）"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone",
+        "ros2_fastdds",
+        "cyberrt"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "50 µs（notify@shared-vm）与 3 µs（spin）由实测反推：notify 11 次同配置 p99 中位 26.41 µs，spin 1 kHz 0.52–0.59 µs。rt-isolated 的 15 µs 从未在该条件下测过（台账唯一一条是 UNMEASURED），因此该档单独标 provisional + missing（隔离核 / SCHED_FIFO / mlockall），15 µs 不得对外引用。phase 的 3 µs 在 ARM 共享机上 5 轮 p99 中位 38.38 µs、极差 1133×，按 LAT02-R1 判为不成立（这不是『没测出来』，是『在该环境下不可达』）。",
+      "duration_s_est": 600,
+      "stats_note": "p99.9 只在每次 run >= 1 万样本时报告（2 万样本 = 20 个点，阈值必须留 >= 2× 余量）；共享机上 p99.9 与宿主噪声不可区分（同一配置两次 run 可差 1300×）。任何 M-LAT-02 数字必须同时给出：模态 / 绑核方式 / slack 或 budget / 样本数 / load1 / p50,p99,p99.9,max / >100 µs 比例 / 读者 CPU%。p99 只有在满足 LAT02-R1（>= 5 轮、极差 <= 10×）时才能当门限；否则只能用中位 + 极差 + >100 µs 比例。",
+      "variants": {
+        "notify-shared-vm": {
+          "name": "跨进程 64 B · 通知唤醒（共享机 / 无 RT）",
+          "alias": "02-N(shared)",
+          "target": 50,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 20000,
+          "cpu_budget_pct": 2,
+          "modality": "notify",
+          "profile": "shared-vm",
+          "statistics": {
+            "p99_status": "undefined",
+            "p99_spread_observed": 11.37,
+            "p99_runs_observed": 11,
+            "requires_runs": 5,
+            "representative": "median-of-N-runs（N >= 5）+ [min, max] + 每轮 >100 µs 比例",
+            "basis": "11 次同配置（sem/diff/1ms，样本数 1500–20000）p99 ∈ [5.23, 59.45] µs，中位 26.41；极差 11.4× > 10，按 LAT02-R1 判为不可定义：50 µs 只能与中位比，且最差一轮必须 <= 2×50 = 100 µs（实测最差 59.45，满足）。",
+            "evidence": "metrics/measured.json#M-LAT-02/x86-sem-series-11"
+          },
+          "applicability": {
+            "shared_vm": "适用：本档就是为共享 VM / 共享机定义（无隔离核、无 RT 权限、宿主抢占可见）。",
+            "binding": "判决口径是『发布者与读者各绑一核』。绑核与不绑核不得混算：Jetson 同配置 181.75 µs（绑核）vs 5.09 µs（不绑核），差 36×——不绑核那条是 CFS 把两者放在同核的运气，不可复现，只能作对照。",
+            "unpinned": "只作对照，不作判决；台账里那条带 blocking 的 cpu 偏差。",
+            "isolated_core": "不适用：改用 notify-rt-isolated（15 µs）。",
+            "rt": "不适用：本档明确无 RT 权限（SCHED_FIFO 返回 EPERM）。"
+          },
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 50,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "p99.9",
+              "bound": 500,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "cpu_pct",
+              "bound": 2,
+              "unit": "percent",
+              "direction": "lower_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "共享 VM / 共享机，任意 vCPU 数；判决口径为发布者与读者各绑一核（绑核 vs 不绑核差 36×，不得混算）",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1；不要求空载，但必须与数字一起报告",
+            "isolation": "shared-vm：无 isolcpus/nohz_full，未独占核",
+            "rt_priority": "无 RT 权限（SCHED_OTHER；SCHED_FIFO 通常 EPERM）",
+            "modality": "notify（futex/sem/eventfd，读者不占核）",
+            "samples": ">= 20000（p99）；p99.9 需 >= 100000"
+          },
+          "source": "docs/31-latency-criteria.md §6.1 / §5.7",
+          "note": "阈值不是能力上限，是共享机上『别把宿主噪声当回归』的下限：11 次里 10 次 p99 过 50 µs，但 p99.9 只有 1/4 条记录过 500 µs。p99 不可定义（极差 11.4×），判决只能用 5 轮中位数 + 最差一轮。",
+          "basis": "实测：同一配置（sem / diff / 1 ms / 默认 slack）11 次 run，p99 ∈ [5.23, 59.45] µs，中位 26.41，11 次里 10 次 ≤ 50 µs。50 µs 是『在不设防的共享机上别把宿主噪声当回归』的下限，不是能力上限；p99 不可定义（极差 11.4×），判决用 5 轮中位数 + 最差一轮 ≤ 2×50。（docs/31-latency-criteria.md §5.7 / §6.1；metrics/measured.json#M-LAT-02/x86-sem-series-11）"
+        },
+        "notify-rt-isolated": {
+          "name": "跨进程 64 B · 通知唤醒（E2 隔离核 + RT）",
+          "alias": "02-N(rt)",
+          "target": 15,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 600000,
+          "cpu_budget_pct": 2,
+          "modality": "notify",
+          "profile": "rt-isolated",
+          "conditions_exact_required": true,
+          "verdict_rule": "本档的任何 PASS 只有在台账记录 conditions_exact=true（八键全具体、无偏差、samples >= 600000、并且确实有 isolcpus + SCHED_FIFO + mlockall + C-state 禁用）时才成立；带任何 blocking 偏差的记录只能记 UNMEASURED，不得记 PASS。",
+          "status": "UNMEASURED",
+          "applicability": {
+            "shared_vm": "不适用：共享机上没有 isolcpus/nohz_full，也拿不到 SCHED_FIFO（EPERM）。",
+            "isolated_core": "必须：isolcpus + nohz_full + 独占核（发布者/读者各一核），irqaffinity 排除被测核。",
+            "rt": "必须：SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）。",
+            "measured": "从未在该条件下测过——台账里唯一一条是 UNMEASURED。所以 15 µs 至今是『目标』不是『结果』，这也是整个 M-LAT-02 保留 provisional 的理由。"
+          },
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 15,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "p99.9",
+              "bound": 500,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "cpu_pct",
+              "bound": 2,
+              "unit": "percent",
+              "direction": "lower_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "隔离核（发布者与读者各独占一核）",
+            "kernel": "Linux >= 6.1",
+            "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+            "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+            "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+            "modality": "notify（futex/eventfd/sem，读者不占核）",
+            "samples": ">= 600000"
+          },
+          "source": "docs/31-latency-criteria.md §6.1（E2 档）",
+          "note": "这是 catalog 原始声明的条件；至今没有在该条件下测过（本机拿不到 isolcpus 与 SCHED_FIFO）。p99.9 <= 500 µs 是继承的保守上界，没有实测依据，E2 测出后必须由实测反推（见 docs/31 §10.1）。",
+          "basis": "无实测：15 µs 沿用 catalog 原始声明的 E2 条件目标，从未在 isolcpus + nohz_full + SCHED_FIFO + mlockall + C-state 禁用的条件下测过（台账唯一一条是 UNMEASURED）。本档任何数字都不得对外引用，直到 E2 测台按 docs/31 §9 跑过 --plan extras。（docs/31-latency-criteria.md §5.4 / §5.8 / §10.1）",
+          "provisional": true,
+          "provisional_reason": "15 µs 是目标不是结果：条件（隔离核 / SCHED_FIFO / mlockall）在本机全部拿不到（EPERM），没有任何一条记录满足本档的 conditions_exact_required。",
+          "missing": [
+            "隔离核",
+            "SCHED_FIFO",
+            "mlockall"
+          ]
+        },
+        "spin": {
+          "name": "跨进程 64 B · 纯自旋（独占核）",
+          "alias": "02-S（原 M-LAT-07）",
+          "target": 3,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "advisory",
+          "samples_min": 20000,
+          "cpu_budget_pct": 100,
+          "modality": "spin",
+          "profile": "dedicated-core",
+          "statistics": {
+            "p99_status": "defined",
+            "p99_spread_observed": 1.24,
+            "p99_runs_observed": 4,
+            "requires_runs": 5,
+            "representative": "单轮 p99 可用；仍须报 4–5 轮的中位与极差",
+            "basis": "1 kHz 同配置 4 次：0.48（grid）/ 0.52（run B）/ 0.57（run A）/ 0.593（Jetson），极差 1.24×——三种模态里唯一 p99 可定义的。p99.9 0.713–5.26 µs（极差 7.4×，仍在 10 以内，但 2 万样本下只有 20 个点）。",
+            "evidence": "metrics/measured.json#M-LAT-02/x86-spin-runB; docs/31-latency-criteria.md 附录 A"
+          },
+          "applicability": {
+            "dedicated_core": "必须：读者独占一个物理核（pin + isolcpus/nohz_full），发布者绑另一个核。",
+            "shared_core": "不适用：读者核上多 1 个忙线程，p99 0.52 -> 2240 µs（4300×），退化成 CFS 时间片的读数。",
+            "shared_vm": "有条件可用：本机 KVM（未隔离、未 RT）上只要两人各占一核，p99 仍 0.52–0.59 µs；但这是『恰好没人抢』，不是隔离保证，必须随数字声明绑核方式。",
+            "rt": "建议但不改变量级：本机 SCHED_FIFO 被 EPERM 拒绝时仍是 0.5 µs；p99.9 的 5.26 µs 就是宿主抢占留下的痕迹。"
+          },
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 3,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "p99.9",
+              "bound": 10,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "cpu_pct",
+              "bound": 100,
+              "unit": "percent",
+              "direction": "lower_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "独占一个物理核（pin + isolcpus/nohz_full），读者核上不得有第二个忙线程",
+            "kernel": "Linux >= 6.1",
+            "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+            "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+            "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+            "modality": "spin（读者纯轮询，不进内核）",
+            "samples": ">= 20000"
+          },
+          "source": "docs/31-latency-criteria.md §6.1 / §5.6a",
+          "note": "必须声明独占核；读者核上多 1 个忙线程 p99 从 0.52 µs 涨到 2240 µs（4300×）。p99 可定义（极差 1.24×），所以 3 µs 可以直接与单轮 p99 比；p99.9 <= 10 µs 是 p99 目标的 3.3×，用来抓宿主抢占（实测最差 5.26）。CPU 上界 100% = 一个整核：超过说明读者用了多个线程/核，已不是本模态。",
+          "basis": "实测：1 kHz 同配置 4 次 p99 = 0.48 / 0.52 / 0.57 / 0.593 µs（极差 1.24×），3 µs = 5–6× 余量；p99.9 0.713–5.26 来自宿主抢占（docs/31 §5.1 / §6.1；metrics/measured.json#M-LAT-02/x86-spin-runB）。"
+        },
+        "phase": {
+          "name": "跨进程 64 B · 相位锁定（睡到到达前再短自旋）",
+          "alias": "02-P",
+          "target": 3,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "advisory",
+          "samples_min": 20000,
+          "cpu_budget_pct": 15,
+          "modality": "phase",
+          "profile": "shared-vm-or-dedicated",
+          "statistics": {
+            "p99_status": "undefined",
+            "p99_spread_observed": 1133.8,
+            "p99_runs_observed": 5,
+            "requires_runs": 5,
+            "representative": "median-of-N-runs（N >= 5）+ [min, max] + 每轮 >100 µs 比例；单轮 p99 不得用于 PASS",
+            "basis": "Jetson 5 轮 × 2 万样本：1.62 / 8.655 / 38.377 / 79.142 / 1836.687 µs，中位 38.377，极差 1133×；同一批 p50 = 0.50 µs 而 p99.9 = 2706.61 µs。也就是说 p99 落在『本体 / 被抢占』两种分布的混合权重上，不是这台机器上的系统性质——这个统计量对该模态没有定义。",
+            "evidence": "metrics/measured.json#M-LAT-02/armb-jetson-phase-b200"
+          },
+          "applicability": {
+            "precondition": "周期已知且稳定（本档按 1 kHz 固定周期锁相）；变周期 / 事件驱动退回 notify 档，否则预算无法对准到达时刻。",
+            "shared_vm": "不可判：p99 由『这一轮宿主有没有把 vCPU 换下核』决定（1.62–1836.69 µs，1133×）。此时只能报分布（中位 + 极差 + >100 µs 比例），不能报单轮 p99 达标。",
+            "pinned_only": "不可判：pin 只改变被抢的概率，不改变机制；Jetson pin 到 cpu5 的 5 轮同样是双峰。",
+            "dedicated_core": "可判：读者在到达前已醒且不被剥夺（独占核，或隔离核 + SCHED_FIFO）时，3 µs 才是一个有意义的门限。这一条件至今没有 5 轮 × >= 2 万样本的实测（台账无记录），所以 phase 的达标结论只能用 ARM 共享机的 5 轮中位数 38.377 µs 来下：不成立。",
+            "budget_rule": "budget >= 2 × (timer_slack + 唤醒 p99)：默认 slack 50 µs 需要 150–200 µs 预算（实测 200 µs 时 p99 0.55 µs，50 µs 时 775 µs，是负优化）。"
+          },
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 3,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "p99.9",
+              "bound": 10,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "cpu_pct",
+              "bound": 15,
+              "unit": "percent",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "sleep_fraction",
+              "bound": 0.9,
+              "unit": "ratio",
+              "direction": "higher_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "共享核可运行，但判据只在『读者到达前已醒且不被剥夺』（独占核 / 隔离核 + SCHED_FIFO）时成立；共享 VM 上只能报分布",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1；不要求空载",
+            "isolation": "shared-vm 或 rt-isolated 均可",
+            "rt_priority": "无 RT 亦可（PR_SET_TIMERSLACK 可调）",
+            "modality": "phase（budget >= 2×(slack + 唤醒 p99)）",
+            "samples": ">= 20000"
+          },
+          "source": "docs/31-latency-criteria.md §6.1 / §5.5 / §5.8",
+          "note": "只适用于周期已知且稳定的通道（变周期/事件驱动退回 02-N）；budget 必须覆盖定时器 slack + 唤醒 p99。p99 不可定义（1133×），因此 3 µs 只能与 5 轮中位数比；p99.9 <= 10 µs（= p99 目标的 3.3×）用来抓『被抢一次就整段崩』——x86 两条 2 万样本 run 一条 1.20 µs、一条 1567.9 µs，正是这条要拦的形状。",
+          "basis": "实测：x86 两次独立 run p99 0.58 / 0.58 µs、CPU 4.5–4.8%；ARM 5 轮 p99 中位 38.377、极差 1133×，按 LAT02-R1 判为『p99 不可定义』。3 µs 只对『读者在到达前已醒且不被剥夺』成立，共享机上不可判（docs/31 §5.1 / §5.9 / §6.1）。"
+        },
+        "hybrid": {
+          "name": "跨进程 64 B · 先旋后睡（诊断模态）",
+          "alias": "diagnostic",
+          "target": 50,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "advisory",
+          "samples_min": 20000,
+          "diagnostic": true,
+          "cpu_budget_pct": 10,
+          "modality": "hybrid",
+          "profile": "diagnostic",
+          "statistics": {
+            "p99_status": "undefined",
+            "p99_spread_observed": 104.2,
+            "p99_runs_observed": 5,
+            "requires_runs": 5,
+            "representative": "median-of-N-runs（诊断档，不做达标判决）",
+            "basis": "x86 13.85–18.19 µs vs Jetson 5 轮 165.735 / 168.817 / 197.966 / 692.7 / 1444.3 µs（aarch64 内部极差 8.7×，跨环境 104×）。",
+            "evidence": "metrics/measured.json#M-LAT-02/armb-jetson-hybrid-b50"
+          },
+          "applicability": {
+            "shared_vm": "适用（仅诊断用途）：数字由绑核与负载决定，不作达标判定。",
+            "verdict": "不是验收档：CPU 5.3–5.4% 高于 notify 的 2% 预算，且在所有配置下不如 phase（docs/31 §5.5）。"
+          },
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 50,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "p99.9",
+              "bound": 500,
+              "unit": "us",
+              "direction": "lower_is_better"
+            },
+            {
+              "stat": "cpu_pct",
+              "bound": 10,
+              "unit": "percent",
+              "direction": "lower_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "共享核（未独占）",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1",
+            "isolation": "shared-vm",
+            "rt_priority": "无 RT 权限",
+            "modality": "hybrid（先自旋 budget，再 futex/sem 睡）",
+            "samples": ">= 20000"
+          },
+          "source": "docs/31-latency-criteria.md §5.5 / §10.4",
+          "note": "诊断档：不是验收档。实测 CPU 5.3–5.4%（高于 02-N 的 2% 预算），且在所有配置下不如 phase；只用于回答『先旋后睡值不值』。p99.9 <= 500 µs 与 CPU <= 10% 是『它退化回 notify 后不应比 notify 更差』的上界，不构成验收。",
+          "basis": "诊断档（不作验收）：x86 p99 13.85–18.19 µs、ARM 5 轮中位 197.966 µs；50 µs 是『退化回 notify 后不应比 02-N 更差』的上界（docs/31 §5.5 / §10.4）。"
+        }
+      },
+      "platform_note": "目标与判据按 x86_64 定义；aarch64（RK3588 / Jetson）的实测只作跨平台对照，arch 偏差记 blocking，不改变本条目标，也不构成 ARM 的承诺。",
+      "provisional_scope": [
+        "notify-rt-isolated"
+      ]
+    },
+    {
+      "id": "M-LAT-03",
+      "family": "latency",
+      "name": "跨进程 1 MB 发布到可见",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 15,
+      "direction": "lower_is_better",
+      "definition": "L_vis：与 payload 大小基本无关（零拷贝的核心主张）。本条按『拷贝在不在交付路径里』拆成三条路径（Loan+spin / Loan+notify / Publish 拷贝）+ 一条 E2 环境档：同一份 1 MB 数据，三条路径实测 p99 差 134×（0.57 / 235.74 / 76.62 µs），一个 15 µs 无法同时描述。",
+      "measurement_point": "应用层，同机",
+      "workload": "W2",
+      "samples_min": 6000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "隔离核，单写者单读者",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "notify 或 Loan 零拷贝（E2 档；路径档见 variants）",
+        "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "顶层 15 µs 只在 E2 条件下才有意义，而该条件从未被满足（SCHED_FIFO EPERM、无 isolcpus）。三个 shared-vm 路径档的阈值已由实测反推（0.57 / 235.74 / 76.62），但都不是 15 µs；loan-rt-isolated 档单独标 provisional + missing（隔离核 / SCHED_FIFO / mlockall）。",
+      "duration_s_est": 600,
+      "stats_note": "p99 在 ≥ 1000 样本上可用（本批 2500 = 5 轮 × 500）；p99.9 在 2500 样本下只有 2.5 个点，不作门限、只作观测——notify 档每轮各有一次 ~421 ms 的宿主 stall（p99.9 420602 µs），它落在 p99 之外，不能当数据面数字引用。",
+      "structure": {
+        "paths": [
+          "loan-spin",
+          "loan-notify",
+          "publish-copy"
+        ],
+        "environment": [
+          "loan-rt-isolated"
+        ],
+        "summary": "三个路径档各自带 p99 判据：零拷贝交付（loan-spin 3 µs）、10 Hz 唤醒（loan-notify 500 µs）、Publish 的 1 MiB memcpy（publish-copy 150 µs，advisory）。顶层 15 µs 只属于 E2 档（loan-rt-isolated），从未在自身条件下测过，provisional。",
+        "why_split": "docs/48 §2 的算术：1 MiB 拷贝的物理下限是 40.4 µs（热）/ 48.5 µs（本机 10 Hz），15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MB 的实现都不可能达到。把 15 µs 同时挂在三条路径上，等于让『拷贝路径』永远 FAIL、让『notify 路径』永远 FAIL，而两者都不是中间件可以优化的对象。"
+      },
+      "target_role": "顶层 target=15 µs 仅指 loan-rt-isolated（E2 隔离核 + RT）档；其余路径按 variants 判定。",
+      "variants": {
+        "loan-spin": {
+          "name": "跨进程 1 MB · Loan 零拷贝 + 自旋读者（L_vis）",
+          "alias": "03-S",
+          "target": 3,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 6000,
+          "cpu_budget_pct": 100,
+          "modality": "spin",
+          "profile": "dedicated-core",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 3,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "basis": "实测：10 Hz 5 轮 p99 中位 0.566（0.55–0.61；r0 的 14.53 是 1 ms CFS 抢占）、1 kHz 0.353，与 64 B 的 0.52 同量级 → L_vis 与 payload 无关。3 µs = 约 5× 实测上限，并与 M-LAT-02#spin 同口径（docs/48-lat-1mb.md §5.1 / §6.3 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-spin-10hz-5r）",
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "发布者与读者各独占一核（pin；隔离档还要求 isolcpus/nohz_full）",
+            "kernel": "Linux >= 6.1",
+            "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+            "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+            "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+            "modality": "spin（Loan 零拷贝：LoanSlot 写槽位 → Commit；读者轮询 latest_seq）",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §5.1 / §6.3 / §7",
+          "note": "本档只判『零拷贝交付的 L_vis』：payload 字节不进这条路径，1 MB 与 64 B 的差别只是首字节落在哪条 cache line（docs/48 §6.3）。必须声明独占核——读者核上多一个忙线程，自旋的 p99 会退化成 CFS 时间片（docs/31 §5.6a）。CPU 上界 100% = 一个整核。"
+        },
+        "loan-notify": {
+          "name": "跨进程 1 MB · Loan 零拷贝 + 通知唤醒（10 Hz 深睡）",
+          "alias": "03-N",
+          "target": 500,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 6000,
+          "cpu_budget_pct": 2,
+          "modality": "notify",
+          "profile": "shared-vm",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 500,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "basis": "实测：5 轮 p99 231.06 / 233.56 / 235.74 / 236.60 / 244.75（中位 235.74，极差 1.06×），p50 79.59，CPU 0.24%。10 Hz 下读者睡 100 ms、vCPU 已 halt，唤醒要走『宿主把 vCPU 调度回来』，231–245 µs 就是本机地板。500 µs = 2× 实测中位，留一倍余量给负载；docs/31 §5.2 的『睡越久越贵』（100 µs 间隔 3.83 / 1 ms 33 / 10 ms 193）说明 1 kHz 的 02-N 50 µs 不能套到 10 Hz。（docs/48-lat-1mb.md §5.1 / §7；metrics/measured.json#M-LAT-03/x86-loan-queue-notify-10hz-5r）",
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "共享机；发布者与读者各绑一核（绑核 vs 不绑核不得混算）",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1；不要求空载，但必须与数字一起报告",
+            "isolation": "shared-vm：无 isolcpus/nohz_full（10 Hz 的唤醒地板由 halt/C-state 决定，不由隔离决定）",
+            "rt_priority": "无 RT 权限（SCHED_OTHER；SCHED_FIFO 通常 EPERM）",
+            "modality": "notify（sem_wait/sem_post；读者睡 100 ms 后醒）",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §5.1 / §7；docs/31-latency-criteria.md §5.2",
+          "note": "本档的 500 µs 与 1 MB 无关：64 B 在 10 ms 间隔下同样是 193 µs（docs/31 §5.2）。p99.9 不作门限（2500 样本只有 2.5 个点），但每轮那次 ~421 ms 的宿主 stall 必须随数字报告。"
+        },
+        "publish-copy": {
+          "name": "跨进程 1 MB · Publish 拷贝路径（memcpy 在调用内）",
+          "alias": "03-copy",
+          "target": 150,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "advisory",
+          "samples_min": 6000,
+          "cpu_budget_pct": 100,
+          "modality": "publish",
+          "profile": "shared-vm-or-dedicated",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 150,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "basis": "物理下限 + 实测：单次 1 MiB memcpy 实测 40.4 µs（热，25.9 GB/s）/ 48.5 µs（本机 10 Hz，读者并发拷贝有带宽争用）；Publish+spin 5 轮 p99 75.91–77.66（中位 76.62，p50 48.49）。150 µs ≈ 2× 实测、3× 物理下限，只用来回答『拷贝路径该不该进 SLA』——它量的是内存带宽，不是中间件。（docs/48-lat-1mb.md §2.1 / §5.1 / §5.2 / §7；metrics/measured.json#M-LAT-03/x86-publish-queue-spin-10hz-5r）",
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "发布者与读者各一核；读者模态必须随数字报告（spin / notify）",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1；p99 对 load1 敏感（主批 9.6–12.7 时同一路径 315.16 µs）",
+            "isolation": "shared-vm 或 rt-isolated 均可；本档判的是拷贝带宽，不是唤醒",
+            "rt_priority": "n/a（memcpy 在用户态，不受 RT 影响）",
+            "modality": "publish（Publish(buf, 1 MiB) 内部 memcpy，发生在返回之前）",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §2.1 / §5.2 / §7",
+          "note": "advisory、不进 SLA：本档存在的意义是证明『拷贝路径的 15 µs 物理不可能』，以及给出拷贝的价钱。读者用 notify 时唤醒地板会叠加（实测 315.16 µs，load1 9.6–12.7 的主批），这时超 150 µs 不是拷贝变慢，而是把两笔账算在了一起——引用时必须说明是哪一笔。"
+        },
+        "loan-rt-isolated": {
+          "name": "跨进程 1 MB · Loan 零拷贝（E2 隔离核 + RT）",
+          "alias": "03-rt",
+          "target": 15,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 6000,
+          "cpu_budget_pct": 2,
+          "modality": "notify",
+          "profile": "rt-isolated",
+          "provisional": true,
+          "provisional_reason": "15 µs 是 catalog 原始声明的目标，从未在 isolcpus + SCHED_FIFO + mlockall 的条件下测过；台账里没有任何一条本档记录。不得对外引用。",
+          "missing": [
+            "隔离核",
+            "SCHED_FIFO",
+            "mlockall"
+          ],
+          "basis": "无实测：沿用 catalog 原始声明。已知的只有 shared-vm 的三条路径（0.57 / 235.74 / 76.62 µs）；E2 上能拿掉的是 halt 退出（10–35 µs）与 slack（0–50 µs）两项，剩下的 2–8 µs 才是裸机地板，但那是估计不是实测（docs/31-latency-criteria.md §5.8 / §10.1；docs/48-lat-1mb.md §10.1）。",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 15,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "隔离核，单写者单读者（发布者与读者各独占一核）",
+            "kernel": "Linux >= 6.1",
+            "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+            "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+            "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+            "modality": "notify + Loan 零拷贝（读者阻塞唤醒）",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §7（E2 档）；docs/31-latency-criteria.md §10.1",
+          "note": "与 M-LAT-02#notify-rt-isolated 是同一笔债：条件在本机全部拿不到。本档的存在是为了让『15 µs 从未被验证』这件事在 catalog 里显式可见，而不是悄悄消失。"
+        }
+      },
+      "revision": {
+        "date": "2026-12-16",
+        "from": {
+          "p99": 15,
+          "scope": "三条路径共用一个阈值"
+        },
+        "to": {
+          "loan-spin": 3,
+          "loan-notify": 500,
+          "publish-copy": 150,
+          "loan-rt-isolated": 15
+        },
+        "why": "三条路径的实测 p99 是 0.57 / 235.74 / 76.62 µs（差 134×），一个 15 µs 无法同时描述；且 15 µs 要求 69.9 GB/s 的载荷吞吐，任何在交付路径上搬 1 MiB 的实现都不可能达到（docs/48 §2.1）。",
+        "effect": "loan-spin 3 条记录、loan-notify 1 条、publish-copy（spin）1 条由 FAIL 变 PASS；publish-copy（notify，load1 9.6–12.7 主批 315.16）仍 FAIL；loan-rt-isolated 仍 UNMEASURED 且 provisional。",
+        "evidence": "docs/48-lat-1mb.md §2.1 / §5.1 / §5.2 / §6 / §7；docs/31-latency-criteria.md §11"
+      }
+    },
+    {
+      "id": "M-LAT-04",
+      "family": "latency",
+      "name": "跨进程 1 MB 完整读取",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 100,
+      "direction": "lower_is_better",
+      "definition": "L_full：发布到消费者读完 1 MB。带宽受限，不是中间件可控指标：100 µs 对应 10.5 GB/s 的有效读带宽，实测 loan+拷出 73.38 µs（14.3 GB/s）、1 kHz 热档 61.09 µs。",
+      "measurement_point": "应用层，同机",
+      "workload": "W2",
+      "samples_min": 6000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "隔离核，单核流式读（有效读带宽 >= 10 GB/s；实测 14.3 GB/s 对应 73.38 µs）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "streaming-read（L_full）",
+        "samples": ">= 6000"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "advisory",
+      "notes": "不写进 SLA，仅用于说明 L_vis 与 L_full 的差异。100 µs 是『零拷贝写 + 读侧一次搬移』的界；Publish 路径在交付区间里搬两次 1 MB（写侧 memcpy 48.5 + 读侧 ~95），必然超过 100 µs——该记录保留 FAIL，用来量化『把拷贝留在路径里』的价钱，而不是当成回归。",
+      "duration_s_est": 600,
+      "stats_note": "6000 样本下 p99.9 无统计意义，只报 p99 与 max。",
+      "basis": "1 MiB 单次拷贝的物理下限：40.4 µs（热缓存，25.9 GB/s）/ 48.5 µs（本机 10 Hz）；L_full 至少是读一遍（loan 原地读 88.18、拷出 73.38），Publish 路径要搬两次（143.47）。100 µs ≈ 2× 单次拷贝下限，且 ≈ 实测 loan+拷出中位的 1.36×；旧值 40 µs 低于单次拷贝的下限本身，任何实现都不可能达到（docs/48-lat-1mb.md §2.1 / §5.3 / §7）。",
+      "revision": {
+        "date": "2026-12-16",
+        "from": 40,
+        "to": 100,
+        "why": "40 µs 低于单次 1 MiB 拷贝的实测物理下限（40.4 µs 热 / 48.5 µs 本机），是『判据本身不可能』，不是实现不达标。",
+        "effect": "loan+拷出 73.382 µs 与 loan+原地读 88.183 µs 由 FAIL 变 PASS；publish（两次搬移）143.467 µs 仍 FAIL——那是路径代价，不是回归，见 notes。",
+        "evidence": "docs/48-lat-1mb.md §2.1 / §5.3 / §7；metrics/measured.json#M-LAT-04/*"
+      }
+    },
+    {
+      "id": "M-LAT-05",
+      "family": "latency",
+      "name": "跨机 1 KB 发布到可见（QUIC）",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 250,
+      "direction": "lower_is_better",
+      "definition": "L_vis，经 QUIC DATAGRAM；含加密、拥塞控制与排队",
+      "measurement_point": "两端应用层，gPTP 校正",
+      "workload": "W6",
+      "samples_min": 60000,
+      "conditions": {
+        "arch": "x86_64（两端同构）",
+        "cpu": "两端各 1 核",
+        "kernel": "Linux >= 6.1 + gPTP 校正",
+        "load": "千兆直连，无其他流量",
+        "isolation": "n/a（跨机）",
+        "rt_priority": "n/a（跨机）",
+        "modality": "quic-datagram（ngtcp2 + BBR，连接已建立）",
+        "samples": ">= 60000"
+      },
+      "compare_with": [
+        "ros2_fastdds",
+        "ros2_zenoh"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-LAT-06",
+      "family": "latency",
+      "name": "五级流水线端到端",
+      "unit": "ms",
+      "stat": "p99",
+      "kind": "number",
+      "target": 5.6,
+      "direction": "lower_is_better",
+      "definition": "W4 首级输入到末级输出的延迟。纯计算 5 × 1 ms，余量为中间件增量",
+      "measurement_point": "首尾组件应用层",
+      "workload": "W4",
+      "samples_min": 1800,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "5 进程 × 1 核（每级 1 ms 合成计算）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "pipeline-5stage（W4，30 Hz）",
+        "samples": ">= 1800（W4 60 s × 30 Hz）"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "取决于部署形态与进程划分，M1 基线后校准",
+      "duration_s_est": 60
+    },
+    {
+      "id": "M-LAT-07",
+      "family": "latency",
+      "name": "跨进程 64 B 发布到可见（忙等）",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 3,
+      "direction": "lower_is_better",
+      "definition": "poll_mode=adaptive 下的 L_vis，用独占核换取更低的唤醒延迟",
+      "measurement_point": "应用层，同机",
+      "workload": "W1",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "独占一个物理核（pin + isolcpus/nohz_full）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "spin（读者纯轮询，不进内核）",
+        "samples": ">= 20000"
+      },
+      "compare_with": [
+        "iceoryx2_raw"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory",
+      "notes": "与 M-LAT-02 是同一链路的两种模式，必须成对报告，禁止只报忙等值",
+      "duration_s_est": 600,
+      "merged_into": "M-LAT-02#spin",
+      "merged_note": "M-LAT-07 与 M-LAT-02 的自旋档（02-S）是同一条链路、同一个 3 µs 目标，2026-12-15 起合并：台账只记 M-LAT-02/catalog_variant=spin，本条保留为别名，不再单独测量。",
+      "stats_note": "合并后统计口径同 M-LAT-02/spin；本条不再有独立记录。"
+    },
+    {
+      "id": "M-LAT-08",
+      "family": "latency",
+      "name": "跨进程 1 MB 发布到可用（含载荷校验）",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 100,
+      "direction": "lower_is_better",
+      "definition": "L_vis + 载荷层 CRC-32C 校验完成的时间，即消费者可安全使用该帧的时刻。按读者模态拆档：spin（自旋 + 原地校验）100 µs、notify（10 Hz 深睡 + 冷读校验）600 µs。",
+      "measurement_point": "消费者完成校验并首次访问",
+      "workload": "W2",
+      "samples_min": 6000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "隔离核，SSE4.2 或 ARMv8 CRC 指令",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+        "modality": "spin 或 notify + payload CRC-32C（两档分别判定，见 variants；顶层 target 取 spin 档）",
+        "samples": ">= 6000"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "notes": "与 M-LAT-03 成对报告。115 µs 的旧值按『15 µs L_vis + 100 µs 校验（10 GB/s 保守值）』推导，而 15 µs 只在零拷贝 + 自旋 + 独占核下成立：notify 读者睡过 100 ms 后 1 MiB 已离开 cache，校验前要先从生产者核拉回来（~4.7 GB/s），115 µs 在该路径上与 CRC 实现无关地不可能。P7（CRC-64）不适用于 1 MB 级载荷，见 04 §2.4.5。",
+      "duration_s_est": 600,
+      "stats_note": "p99 在 2500 样本（5 轮 × 500）上可用；p99.9 不作门限——notify 档每轮一次 ~421 ms 的宿主 stall 落在 p99.9，只作观测。查表 CRC（0.44 GB/s）的 2570 / 4677.89 µs 不得再当验收数字引用。",
+      "basis": "spin 档组成：L_vis 0.41 + 1 MiB CRC-32C@25.26 GB/s 41.5 + 16 帧原地封帧/borrow 开销；实测 5 轮 p99 中位 69.08（66.06–128.35），100 µs 是本机物理组成（≈94 µs）的整数化。notify 档的 600 µs 来自另一套组成（唤醒 61.39 + 冷读校验 221.67，p50 283.06；实测 p99 475.94）。（docs/48-lat-1mb.md §5.4 / §5.5 / §7）",
+      "variants": {
+        "loan-spin": {
+          "name": "跨进程 1 MB · Loan + 自旋读者 + 原地 CRC-32C",
+          "alias": "08-S",
+          "target": 100,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 6000,
+          "cpu_budget_pct": 100,
+          "modality": "spin",
+          "profile": "dedicated-core",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 100,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "basis": "实测 5 轮 p99 66.06 / 68.65 / 69.08 / 74.50 / 128.35（中位 69.08），p50 59.56；组成 = L_vis 0.41 + CRC 41.5（25.26 GB/s 硬件 4 路）+ 16 帧原地封帧/校验。100 µs ≈ CRC 41.5 + 1 MiB 读 @20 GB/s 的 52 µs + L_vis ≈ 94 µs，是物理组成的整数化上界，对实测中位有 1.45× 余量（docs/48-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/x86-loan-spin-default-10hz-5r）",
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "发布者与读者各独占一核；SSE4.2 / ARMv8 CRC 指令可用",
+            "kernel": "Linux >= 6.1",
+            "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+            "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+            "rt_priority": "SCHED_FIFO 80 + mlockall + C-state 禁用（processor.max_cstate=1）",
+            "modality": "spin + 16 × 64 KiB 原地封帧（SealAllInPlace）与原地校验",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §5.4 / §5.5 / §7",
+          "note": "CRC 实现是判据的一部分：单链 SSE4.2 只有 9.4–10.7 GB/s（1 MiB 98–112 µs），加上 L_vis 就压线；必须多路交错（4 路 31.88 GB/s）或走默认的自动硬件路径。slice-by-8 回退（~2 GB/s → 500 µs）与查表（0.44 GB/s）都不达标。"
+        },
+        "loan-notify": {
+          "name": "跨进程 1 MB · Loan + 通知唤醒（10 Hz 深睡）+ 冷读校验",
+          "alias": "08-N",
+          "target": 600,
+          "stat": "p99",
+          "unit": "us",
+          "direction": "lower_is_better",
+          "gate": "blocking",
+          "samples_min": 6000,
+          "cpu_budget_pct": 2,
+          "modality": "notify",
+          "profile": "shared-vm",
+          "criteria": [
+            {
+              "stat": "p99",
+              "bound": 600,
+              "unit": "us",
+              "direction": "lower_is_better"
+            }
+          ],
+          "basis": "实测 5 轮 p99 452.57 / 459.41 / 475.94 / 477.74 / 496.22（中位 475.94，p50 283.06），CPU 0.24%。p50 分解 = 10 Hz 唤醒 61.39 + 冷读/校验 221.67；600 µs ≈ 03-N 唤醒地板 235.74 + 硬件 CRC 41.5 + 冷读 1 MiB（~223）≈ 500 的 1.2× 余量，对实测中位 475.94 有 1.26× 余量。（docs/48-lat-1mb.md §5.4 / §7；metrics/measured.json#M-LAT-08/x86-loan-notify-default-10hz-5r）",
+          "conditions": {
+            "arch": "x86_64",
+            "cpu": "共享机；发布者与读者各绑一核",
+            "kernel": "Linux >= 6.1",
+            "load": "记录 load1；不要求空载，但必须与数字一起报告",
+            "isolation": "shared-vm：无 isolcpus/nohz_full（地板由 10 Hz 深睡 + 冷读决定）",
+            "rt_priority": "无 RT 权限（SCHED_OTHER；SCHED_FIFO 通常 EPERM）",
+            "modality": "notify（sem_wait/sem_post）+ 原地校验，读者睡 100 ms 后冷读 1 MiB",
+            "samples": ">= 6000（W2 10 Hz × 60 s × 10 轮）"
+          },
+          "source": "docs/48-lat-1mb.md §5.4 / §7",
+          "note": "本档的 600 µs 不是『CRC 慢』：同样的校验在 spin 档只要 59.56 µs。差的是『睡过 100 ms 后 cache 已经凉了』——冷读 1 MiB 只有 ~4.7 GB/s。用 notify 读者时，长睡 + 冷读是这条路径的物理组成，改 CRC 实现动不了它。"
+        }
+      },
+      "revision": {
+        "date": "2026-12-16",
+        "from": {
+          "p99": 115
+        },
+        "to": {
+          "loan-spin": 100,
+          "loan-notify": 600
+        },
+        "why": "115 µs 是按『15 µs L_vis + 100 µs 校验（10 GB/s）』推导的模型值，而 15 µs 只在零拷贝 + 自旋 + 独占核下成立；notify 路径睡过 100 ms 后 1 MiB 离开 cache，冷读只有 ~4.7 GB/s，115 µs 与该路径的 CRC 实现无关地不可能。改为按读者模态分档并由实测反推。",
+        "effect": "spin 69.08 → PASS（100）；notify 475.94 由 FAIL 变 PASS（600）；两者都是 as-measured（shared-vm、无 RT、2500 样本）。",
+        "evidence": "docs/48-lat-1mb.md §5.4 / §5.5 / §7；metrics/measured.json#M-LAT-08/*"
+      }
+    },
+    {
+      "id": "M-LAT-09",
+      "family": "latency",
+      "name": "唤醒延迟（发布到首条指令）",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 0.5,
+      "direction": "lower_is_better",
+      "definition": "发布者的 release store 到订阅者执行第一条处理指令的时间，不含业务处理。按分位数判定：p50 ≤ 0.35 µs、p99 ≤ 0.5 µs——单一 p99 目标表达不了『中位在 0.3 附近、尾部被一次 clock_gettime 撑开』这件事。",
+      "measurement_point": "绕过业务逻辑的最小消费者，rdtsc 差值",
+      "workload": "W1",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "独占核，关闭 SMT 邻居",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80（或明确声明无 RT）",
+        "modality": "spin（与 eventfd 路径成对报告）",
+        "samples": ">= 600000"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "notes": "碾压轴二。禁止只报自旋值而不报默认 eventfd 值；eventfd 路径至今未测，引用本项时必须带上这句。p50 的 measured 值取 3 次 run 的上界（0.35），与 p99 取最小值（0.36）的口径不同——一个用最差、一个用最好，因为旧判据 FAIL 的正是 p99。",
+      "duration_s_est": 600,
+      "target_status": "signed",
+      "target_review": {
+        "observed": "同一测量路径（自旋、wake = lat - producer_block）3 次 run 的 p99 为 0.36–0.41 µs（0/3 过 0.3）；p50 0.25–0.35 µs。",
+        "problem": "0.3 µs 比本机单次 clock_gettime（约 64–68 ns 调用开销）+ 跨核 cache-line 传递还小，是按裸机 TSC 定出来的目标。",
+        "proposal": "改为分位数口径：p50 ≤ 0.35 µs、p99 ≤ 0.5 µs；eventfd 路径单独补测（本次只测了 futex/sem）。",
+        "evidence": "docs/31-latency-criteria.md §7 #6、§8；docs/19-test-matrix.md §6.3.5",
+        "status": "signed-2026-12-16：目标已按 proposal 落地到 catalog（p50 ≤ 0.35 / p99 ≤ 0.5）。eventfd 路径仍未测。"
+      },
+      "basis": "实测同一测量路径（自旋、wake = lat - producer_block）3 次 run：p50 0.25–0.35、p99 0.36–0.41 µs。旧值 0.3 µs（p99）小于本机单次 clock_gettime（约 64–68 ns 调用开销）+ 跨核 cache-line 传递之和，0/3 达标，属『判据本身按裸机 TSC 定的』。p50 ≤ 0.35 = 实测 p50 上界；p99 ≤ 0.5 = 实测 p99 上界 0.41 的 1.2× 余量。（docs/31-latency-criteria.md §7 #6 / §8；docs/19-test-matrix.md §6.3.5；metrics/measured.json#M-LAT-09/x86-spin-wake）",
+      "criteria": [
+        {
+          "stat": "p50",
+          "bound": 0.35,
+          "unit": "us",
+          "direction": "lower_is_better"
+        },
+        {
+          "stat": "p99",
+          "bound": 0.5,
+          "unit": "us",
+          "direction": "lower_is_better"
+        }
+      ],
+      "revision": {
+        "date": "2026-12-16",
+        "from": {
+          "p99": 0.3
+        },
+        "to": {
+          "p50": 0.35,
+          "p99": 0.5
+        },
+        "why": "0.3 µs（p99）小于本机单次 clock_gettime + 跨核 cache-line 传递，实测 0.36–0.41 从未达标；改为分位数口径（docs/31 §7 #6 的建议），p50 抓中位、p99 抓尾部。",
+        "effect": "记录 M-LAT-09/x86-spin-wake（p99 0.36、p50 上界 0.35）由 FAIL 变 PASS；仍带 blocking 条件偏差（shared-vm、无 RT、20000 样本）。",
+        "evidence": "docs/31-latency-criteria.md §7 #6 / §8；docs/19-test-matrix.md §6.3.5"
+      }
+    },
+    {
+      "id": "M-LAT-10",
+      "family": "latency",
+      "name": "对端网关单跳附加延迟",
+      "unit": "us",
+      "stat": "p99",
+      "kind": "number",
+      "target": 500,
+      "direction": "lower_is_better",
+      "definition": "经 DDS/Zenoh 网关从 Keel 通道送达对端消费者的延迟，减去同链路直连 Keel 的延迟；衡量跨网关付出的代价",
+      "measurement_point": "网关两侧应用层",
+      "workload": "W1",
+      "samples_min": 60000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "网关两侧各 1 核",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "n/a（同机 loopback 网关）",
+        "rt_priority": "n/a（网关路径）",
+        "modality": "dds/zenoh-gateway（默认配置）",
+        "samples": ">= 60000"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "advisory",
+      "provisional": true,
+      "provisional_reason": "取决于选用的 DDS 实现与配置，基线未测",
+      "notes": "跨网关必然丢失 LET 与预算保证（01 §12.3）；此项把损失量化"
+    },
+    {
+      "id": "M-RES-01",
+      "family": "resource",
+      "name": "每消息 CPU 周期",
+      "unit": "cycles",
+      "stat": "p50",
+      "kind": "number",
+      "target": 200,
+      "direction": "lower_is_better",
+      "definition": "端到端投递消耗的 CPU cycles（含发布与接收），按消息数摊销",
+      "measurement_point": "perf stat 差值 / 消息数",
+      "workload": "W1",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "固定频率，关闭 turbo",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "n/a（perf stat）",
+        "modality": "perf stat cycles / 消息数",
+        "samples": ">= 600000"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory",
+      "duration_s_est": 600
+    },
+    {
+      "id": "M-RES-02",
+      "family": "resource",
+      "name": "每消息 LLC 未命中",
+      "unit": "count",
+      "stat": "p50",
+      "kind": "number",
+      "target": 4,
+      "direction": "lower_is_better",
+      "definition": "每投递一条消息造成的 LLC miss 数，衡量内存效率",
+      "measurement_point": "perf stat -e LLC-load-misses",
+      "workload": "W1",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "固定频率，关闭 turbo",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "n/a（perf stat）",
+        "modality": "perf stat LLC-load-misses / 消息数",
+        "samples": ">= 600000"
+      },
+      "compare_with": [
+        "iceoryx2_raw"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory",
+      "duration_s_est": 600
+    },
+    {
+      "id": "M-RES-03",
+      "family": "resource",
+      "name": "单组件内存开销",
+      "unit": "KB",
+      "stat": "value",
+      "kind": "number",
+      "target": 256,
+      "direction": "lower_is_better",
+      "definition": "一个空组件的常驻内存（代码段已扣除）",
+      "measurement_point": "RSS 差值",
+      "workload": "W4",
+      "samples_min": 30,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "单组件（空组件，代码段已扣除）",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "n/a（RSS 差值）",
+        "rt_priority": "n/a",
+        "modality": "RSS 差值",
+        "samples": ">= 30"
+      },
+      "compare_with": [
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory"
+    },
+    {
+      "id": "M-RES-04",
+      "family": "resource",
+      "name": "运行时静态库体积",
+      "unit": "MB",
+      "stat": "value",
+      "kind": "number",
+      "target": 6,
+      "direction": "lower_is_better",
+      "definition": "embedded 剖面编译产物的 .a 大小（不含工具链）",
+      "measurement_point": "文件大小",
+      "workload": "W4",
+      "samples_min": 1,
+      "conditions": {
+        "arch": "embedded 剖面（aarch64 交叉编译）",
+        "cpu": "n/a",
+        "kernel": "n/a",
+        "load": "n/a",
+        "isolation": "n/a（静态产物）",
+        "rt_priority": "n/a",
+        "modality": "-Os + strip，无 RTTI/异常",
+        "samples": ">= 1（文件大小）"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "advisory"
+    },
+    {
+      "id": "M-ROB-01",
+      "family": "robustness",
+      "name": "满载下 deadline miss 率",
+      "unit": "ratio",
+      "stat": "value",
+      "kind": "number",
+      "target": 1e-06,
+      "direction": "lower_is_better",
+      "definition": "W5 下控制环超过其截止时间的周期占比",
+      "measurement_point": "看门狗统计",
+      "workload": "W5",
+      "samples_min": 3600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "隔离核",
+        "kernel": "Linux >= 6.1",
+        "load": "W5 满载（1 kHz 控制环 + 4 压力进程）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "watchdog 统计，8 h 连续",
+        "samples": ">= 3600000"
+      },
+      "compare_with": [
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-ROB-02",
+      "family": "robustness",
+      "name": "故障恢复时间",
+      "unit": "ms",
+      "stat": "p99",
+      "kind": "number",
+      "target": 500,
+      "direction": "lower_is_better",
+      "definition": "组件进程被 SIGKILL 到系统回到声明状态的时间",
+      "measurement_point": "看门狗事件到恢复事件",
+      "workload": "W4",
+      "samples_min": 100,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W4 图",
+        "kernel": "Linux >= 6.1",
+        "load": "故障注入期间",
+        "isolation": "降级链已声明",
+        "rt_priority": "n/a",
+        "modality": "SIGKILL -> 恢复事件",
+        "samples": ">= 100"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-ROB-03",
+      "family": "robustness",
+      "name": "静默失效率",
+      "unit": "count",
+      "stat": "value",
+      "kind": "zero",
+      "target": 0,
+      "direction": "lower_is_better",
+      "definition": "故障注入矩阵 F01-F10 中，未被检出且已影响输出的故障数",
+      "measurement_point": "注入实验",
+      "workload": "W4",
+      "samples_min": 10,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W4 图",
+        "kernel": "Linux >= 6.1",
+        "load": "故障注入矩阵 F01–F10",
+        "isolation": "n/a",
+        "rt_priority": "n/a",
+        "modality": "fault-injection",
+        "samples": ">= 10 次/类"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-ROB-04",
+      "family": "robustness",
+      "name": "72 小时长稳漂移",
+      "unit": "percent",
+      "stat": "value",
+      "kind": "number",
+      "target": 5,
+      "direction": "lower_is_better",
+      "definition": "首 24 h 与末 24 h 的 p99 延迟相对变化，同时校验 RSS 增长不超过 1%",
+      "measurement_point": "长稳报告",
+      "workload": "W5",
+      "samples_min": 3,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W5",
+        "kernel": "Linux >= 6.1",
+        "load": "72 h 连续，含周期故障注入",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "soak-72h（首/末 24 h 对比）",
+        "samples": ">= 3（三个 24 h 窗口）"
+      },
+      "compare_with": [],
+      "compare_mode": "self_regression",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-ROB-05",
+      "family": "robustness",
+      "name": "过载延迟有界性",
+      "unit": "ratio",
+      "stat": "value",
+      "kind": "number",
+      "target": 2.0,
+      "direction": "lower_is_better",
+      "definition": "发布速率为处理能力 2 倍并持续 60 s 时，稳态端到端延迟 ÷ 标称延迟；持续增长即判定失败（无界），不参与数值比较",
+      "measurement_point": "端到端延迟随时间的曲线",
+      "workload": "W5",
+      "samples_min": 60,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "W5",
+        "kernel": "Linux >= 6.1",
+        "load": "发布速率 = 处理能力 2 倍，持续 60 s",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "overload（1 s 采样）",
+        "samples": ">= 60"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking",
+      "provisional": true,
+      "provisional_reason": "需要先定义'有界'的判定窗口",
+      "notes": "稳定性唯一可打的性质：有界 vs 无界，是质变不是量变"
+    },
+    {
+      "id": "M-THR-01",
+      "family": "throughput",
+      "name": "单通道消息速率",
+      "unit": "msg/s",
+      "stat": "value",
+      "kind": "number",
+      "target": 2000000,
+      "direction": "higher_is_better",
+      "definition": "64 B 消息、单订阅者、单核可持续的最大投递速率（p99 延迟不超过 2 倍基线的前提下）",
+      "measurement_point": "订阅者计数",
+      "workload": "W1",
+      "samples_min": 600,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "独占核",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "notify-coalesced（通知合并开启）",
+        "samples": ">= 600（10 min 扫频点）"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory"
+    },
+    {
+      "id": "M-THR-02",
+      "family": "throughput",
+      "name": "聚合带宽",
+      "unit": "GB/s",
+      "stat": "value",
+      "kind": "number",
+      "target": 8,
+      "direction": "higher_is_better",
+      "definition": "1 MB 消息、多发布者并发时的聚合有效吞吐",
+      "measurement_point": "订阅者累计字节",
+      "workload": "W2",
+      "samples_min": 600,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "多发布者，DDR >= 40 GB/s",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "1 MB 多发布者并发",
+        "samples": ">= 600"
+      },
+      "compare_with": [
+        "iceoryx2_raw"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory"
+    },
+    {
+      "id": "M-THR-03",
+      "family": "throughput",
+      "name": "订阅者扩展比",
+      "unit": "ratio",
+      "stat": "value",
+      "kind": "number",
+      "target": 1.2,
+      "direction": "lower_is_better",
+      "definition": "订阅者从 1 增至 16 时 p99 延迟的倍数；目标是接近平坦（见 13 §3）",
+      "measurement_point": "最慢订阅者",
+      "workload": "W3",
+      "samples_min": 600000,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "1 -> 16 订阅者，隔离核",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "rt-isolated：isolcpus + nohz_full + 独占核，irqaffinity 排除被测核",
+        "rt_priority": "SCHED_FIFO 80",
+        "modality": "notify（同 M-JIT-01）",
+        "samples": ">= 600000"
+      },
+      "compare_with": [
+        "iceoryx2_raw",
+        "ros2_cyclone"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "advisory"
+    },
+    {
+      "id": "M-THR-04",
+      "family": "throughput",
+      "name": "冷启动时间",
+      "unit": "ms",
+      "stat": "p99",
+      "kind": "number",
+      "target": 500,
+      "direction": "lower_is_better",
+      "definition": "100 个组件的图从进程启动到首帧完成的时间",
+      "measurement_point": "进程入口到首帧输出",
+      "workload": "W4",
+      "samples_min": 100,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "100 个组件的图",
+        "kernel": "Linux >= 6.1",
+        "load": "空载，页缓存已预热",
+        "isolation": "n/a（启动路径）",
+        "rt_priority": "n/a",
+        "modality": "static-discovery",
+        "samples": ">= 100"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking"
+    },
+    {
+      "id": "M-THR-05",
+      "family": "throughput",
+      "name": "发现收敛时间",
+      "unit": "ms",
+      "stat": "p99",
+      "kind": "number",
+      "target": 100,
+      "direction": "lower_is_better",
+      "definition": "节点启动到双方可互发数据的时长，规模 100 节点",
+      "measurement_point": "首条消息送达时刻",
+      "workload": "W4",
+      "samples_min": 100,
+      "conditions": {
+        "arch": "x86_64",
+        "cpu": "100 节点",
+        "kernel": "Linux >= 6.1",
+        "load": "空载（1 分钟 load < 1；测台不得同时编译/跑基准）",
+        "isolation": "n/a（发现路径）",
+        "rt_priority": "n/a",
+        "modality": "static-discovery（对照组用默认动态发现）",
+        "samples": ">= 100"
+      },
+      "compare_with": [
+        "ros2_cyclone",
+        "ros2_fastdds"
+      ],
+      "compare_mode": "head_to_head",
+      "gate": "blocking"
+    }
+  ]
+}

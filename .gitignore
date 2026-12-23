@@ -1,0 +1,24 @@
+# 构建产物
+build/
+out/
+cmake-build-*/
+Testing/
+
+# Rust
+target/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.user
+*.swp
+Thumbs.db
+.DS_Store
+
+# 误生成的本地文件
+/--exclude=build
+/0
+/C*Userswananqing/
+
+# 实验室测试机口令（本机保留，不入库）
+docs/test-machine

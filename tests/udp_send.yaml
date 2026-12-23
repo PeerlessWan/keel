@@ -1,0 +1,24 @@
+version: 1
+cpu_threshold: 0.9
+transport:
+  kind: udp
+  bind: 127.0.0.1:19171
+  peer: 127.0.0.1:19172
+channels:
+  - name: scan
+    payload_bytes: 4096
+    history: 8
+    delivery: queue
+    subscribers: 1
+    header: true
+components:
+  - name: cam
+    process: send
+    period_ms: 10
+    wcet_us: 500
+    outputs: [scan]
+  - name: eye
+    process: recv
+    period_ms: 10
+    wcet_us: 500
+    inputs: [scan]

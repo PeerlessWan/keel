@@ -1,0 +1,40 @@
+{
+  "format": "keel.kidl.manifest.v1",
+  "package": "demo",
+  "namespace": "demo",
+  "source": "include/keel/runtime.h",
+  "types": {
+    "Frame": {
+      "align": 8,
+      "layout_hash": "0",
+      "size": 40,
+      "fields": [
+        {"name": "seq", "offset": 0, "size": 8, "type": "uint64"},
+        {"name": "src_seq", "offset": 8, "size": 8, "type": "uint64"},
+        {"name": "ns", "offset": 16, "size": 8, "type": "uint64"},
+        {"name": "digest", "offset": 24, "size": 8, "type": "uint64"},
+        {"name": "hops", "offset": 32, "size": 4, "type": "uint32"},
+        {"name": "value", "offset": 36, "size": 4, "type": "int32"}
+      ]
+    }
+  },
+  "channels": {
+    "frames": {
+      "delivery": "queue",
+      "history": 8,
+      "payload": 40,
+      "publisher": "camera",
+      "subscribers": ["detector"],
+      "type": "Frame"
+    },
+    "tracks": {
+      "delivery": "queue",
+      "history": 8,
+      "payload": 40,
+      "publisher": "detector",
+      "subscribers": ["tracker"],
+      "type": "Frame"
+    }
+  },
+  "components": {}
+}

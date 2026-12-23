@@ -1,0 +1,206 @@
+# =============================================================================
+# full_stack.yaml —— 一份"像真的"部署图：3 组件 / 2 通道 / 1 服务 / 2 执行器
+#     perception:  camera ──frames──> detector
+#     planning:                     detector ──tracks──> tracker
+#     service:     roi_hint        服务端 detector，客户端 tracker
+#
+# 服务调用的方向是**下游查询上游**（tracker 问 detector）。这不是随便放的：
+# `ctx.Call()` 在调用方的 Step 里同步阻塞，服务端必须在本拍更早的相位跑完，所以
+# "服务端在数据流下游、调用方在上游"会与通道边构成同拍环（deploy::Validate 的
+# E_CYCLE 会拒绝，见 docs/56-service-spec.md §4）。上游问下游"给我个提示"听起来
+# 自然，但在相位调度里无解——要么反过来（下游问上游），要么改成异步
+# 请求/响应通道对（本拍发、下一拍读）。
+#
+# 这份图有三个用途，全部由 tools/keel_run.cc（keel-run）驱动：
+#
+#   1. 看计划（不建段、不起线程）：
+#        keel-run --config examples/full_stack.yaml --print-plan
+#      回答"这张图会起几条线程、绑哪些核、什么优先级、每个组件多少 Hz"。
+#
+#   2. 单机跑通（一个进程里 Build 两个部署进程，同一个 Scheduler 驱动）：
+#        keel-run --config examples/full_stack.yaml --profile prod --seconds 2
+#      判据是 source 发出的帧数 == sink 收到的帧数：部署图真的把数据从 camera
+#      送到了 tracker，而不只是"进程起来了"。
+#
+#   3. 分进程部署（产线形态：每个进程各自 exec 一次 keel-run）：
+#        keel-run --config examples/full_stack.yaml --process perception
+#      每个部署进程的段只由它自己的创建者建。单侧启动时另一侧必须已经在跑，
+#      否则订阅者/客户端打不开（见 --attempts / --retry-ms）。
+#
+# 组件名到实现的映射：camera / detector / tracker 是 include/keel/runtime.h 内置
+# 示例实现（source / filter / sink）的别名，所以本图开箱即跑。换实现不用改图：
+#   keel-run --config examples/full_stack.yaml --component camera=source
+#   keel-run --config examples/full_stack.yaml --plugin ./my_components.so
+# =============================================================================
+version: 1
+
+# 单核利用率上限：超了由 deploy::Validate 的 E_CPU_OVERRUN 拒绝启动。
+cpu_threshold: 0.9
+
+# ---------------------------------------------------------------- 通道
+#
+# payload_bytes 必须 >= 40：内置示例组件收发的是 demo::Frame（40 B 固定布局）。
+# 把它写小不会"省内存"，只会让 Publish 记 short_frames 而一帧都发不出去。
+channels:
+  # camera -> detector。queue（不覆盖未消费的槽）：下游按自己的节奏读完，
+  # 这是"source 发了 N 帧 == sink 收了 N 帧"能成立的前提；latest 会按设计丢帧。
+  - name: frames
+    payload_bytes: 40
+    history: 8
+    delivery: queue
+    subscribers: 1
+
+  # detector -> tracker。同上。
+  - name: tracks
+    payload_bytes: 40
+    history: 8
+    delivery: queue
+    subscribers: 1
+
+# 逐通道的安全开关（两个键都是可选的，不写就是 none / off）：
+#
+#   auth: none | mac32 | mac64   帧认证（e2e SipHash-2-4；docs/72-channel-auth.md）
+#   integrity: off | on          槽位完整性校验（CRC-32C；docs/71-ring-integrity.md）
+#
+# 下面这条通道是**故意注释掉**的范例，因为它开的是"需要密钥"的 auth：
+#
+#   - name: commands
+#     payload_bytes: 40
+#     history: 8
+#     delivery: queue
+#     subscribers: 1
+#     auth: mac64        # 每条帧多 20 B（12 B e2e 头 + 8 B 标签），槽位随之变大
+#     integrity: on      # 段尾多一块 AlignUp(depth×4,64) = 64 B 的 CRC 数组
+#
+# **密钥不进 YAML**（docs/62 §4 的结构性决定）：YAML 只能声明"这条通道要认证"。
+# 16 B 密钥必须由装配层注入——`ContextOptions::auth_keys`（`AuthKeyring`）在 Build
+# 期喂进去。缺密钥时 `Context::Build` 直接失败：
+#
+#   ERROR E_CONTEXT_AUTH_KEY_MISSING: 通道 "commands" 声明了 auth=mac64，但装配层
+#   没有为它注入 16 B 密钥…… **不会**降级成 auth=none
+#
+# 所以直接 `keel-run --config examples/full_stack.yaml` 跑这份图（在下面这条通道
+# 被取消注释之后）会**在装配期失败**，这是刻意的 fail-closed，不是 bug。`keel-run`
+# 目前没有注入密钥的入口（它读的是纯部署图），要试认证请写 C++ 装配（见
+# docs/72 §3 的 `ContextInjection`）或给 keel-run 传密钥的方案（尚未提供）。
+#
+# 这就是它被注释掉的原因：本文件的首要用途是"开箱即跑"（见文件头第 2 条），
+# 加一条真开 auth 的通道会让整张图在所有进程上装配失败。
+# `integrity: on` 自己**不需要密钥**，可以取消注释单独试；开了之后每条段的预算
+# 会多 64 B（E_POOL_TOO_SMALL 按同一个开关核算），本图的 1 MiB 内存池绰绰有余。
+
+# ---------------------------------------------------------------- 部署进程
+#
+# 这里是"部署边界"，不是线程边界：单机模式下 keel-run 给每个进程各建一个
+# Context，分进程模式下每个进程各自起一次 keel-run。
+#
+# memory_bytes 是这个进程声明的内存池：小于通道 + 服务段的预算时 E_POOL_TOO_SMALL。
+# 绑核写在 executors 里（processes.cores 只做语法校验，不进 GraphSpec）。
+processes:
+  perception:
+    memory_bytes: 1048576
+  planning:
+    memory_bytes: 1048576
+
+# ---------------------------------------------------------------- 执行器
+#
+# 两个执行器演示两种真实意图：
+#   io_exec      isolated + SCHED_FIFO(80) + 256 KiB 栈：独占一颗核的 IO 线程。
+#                非特权进程跑这份图只会拿到一条 W_EXECUTOR_FIFO_UNPRIVILEGED 警告，
+#                线程降级成 SCHED_OTHER 照常跑（报告里"生效"列会显示 否）。
+#   compute_exec pool + SCHED_OTHER + nice -5：两个计算组件摊在 [3, 4] 上轮转绑核。
+executors:
+  - name: io_exec
+    type: isolated
+    cores: [2]
+    policy: fifo
+    priority: 80
+    stack_kb: 256
+  - name: compute_exec
+    type: pool
+    cores: [3, 4]
+    policy: other
+    nice: -5
+
+# ---------------------------------------------------------------- 组件
+components:
+  # 源：没有输入，每拍发一帧（hops=0 / value=1）。40 ms = 25 Hz。
+  # tracker 没有写 executor：它在基础图里走默认调度（不绑核、SCHED_OTHER），
+  # 由 profile 的 executor 决定绑到哪——"同一份图，多种部署"就是这么落地的。
+  #
+  # wcet_us 是**估算**，它只做两件事：进 E_CPU_OVERRUN 的分子、变成调度器判
+  # "超期"的预算（budget_ns = wcet_us × 1000）。camera 每拍发一帧、带一次
+  # 40 B 的发布，实测 p99 在几百微秒，所以这里估 1500 us（prod profile 换成
+  # 1200 的实测值）。
+  - name: camera
+    process: perception
+    period_ms: 40
+    wcet_us: 1500
+    outputs: [frames]
+    executor: io_exec
+
+  # 中间级：排空输入、取最后一帧、hops+1 / value+1 后转发。
+  #
+  # 周期比源快 8 倍（5 ms vs 40 ms）：消费者永远比生产者快，环里不会积压，于是
+  # camera 的每一次发布都能完整走完两跳。这不只是为了跑通——它同时决定了**停机
+  # 能不能干净**：下游追赶一次发布只要 <= 10 ms，而下一个发布周期还有 30 ms，
+  # keel-run 就是在这个空窗里停手的（见 tools/keel_run.cc 的排空窗口）。
+  - name: detector
+    process: perception
+    period_ms: 5
+    wcet_us: 500
+    inputs: [frames]
+    outputs: [tracks]
+    executor: compute_exec
+
+  # 汇：排空输入并记住 last_seq / gaps（序号间隔 = 丢帧数）。
+  # 它同时是 roi_hint 的客户端：每拍对 detector 做一次**同步**服务调用（回显校验）。
+  # 调用方在这里是数据流下游，服务端 detector 在上游——这正是相位调度唯一能成立的
+  # 方向（服务端先跑完，调用方再问）。wcet 的 500 us 包含这次往返（实测几十微秒）。
+  - name: tracker
+    process: planning
+    period_ms: 5
+    wcet_us: 500
+    inputs: [tracks]
+
+# ---------------------------------------------------------------- 服务
+#
+# 服务占用的通道不进 channels：它们由服务模块按 svc.roi_hint.{req,resp}.<槽位>
+# 派生，布局全由这里的四个数字决定。服务端所在进程必须先 Build（resp 段与唤醒
+# 信号量要先存在），BuildLaunchPlan 会把这条边算进进程启动顺序。
+#
+# timeout_ns 必须显式给：0 不是"用默认值"，而是"部署图没有默认值"（W_SERVICE_TIMEOUT_DEFAULT，
+# 运行期不带超时的 Call 会被拒绝）。它同时也是调用方阻塞的上限：graph.h 的
+# BuildSchedule 要求它小于调用方自己的周期（否则一次超时吃掉整拍）。
+services:
+  - name: roi_hint
+    server: detector
+    clients: [tracker]
+    request_bytes: 32
+    response_bytes: 32
+    max_clients: 2
+    timeout_ns: 2000000
+
+# ---------------------------------------------------------------- profile
+#
+# profile 只能改"估算"和"节拍"（period_ms / wcet_us / jitter_bound_ms），
+# 改不了结构与契约；改完还要再过一遍 deploy::Validate，过不了就拒绝加载。
+#
+# 两个 profile 都能被 keel-run --print-plan 看出差别（周期 / 频率 / 预算 / 绑核）：
+#   dev  放慢到 100/10/10 ms，给开发机留余量（下游仍然比上游快 10 倍）；
+#   prod 保持 40/5/5 ms，但 wcet 换成实测值（影响预算与 E_CPU_OVERRUN 口径）。
+# 两者的 executor 都把 tracker 绑到 compute_exec（pool 里轮转到 core 4）——
+# 基础图里 tracker 不绑核，这就是 profile 的默认执行器物化。
+profiles:
+  dev:
+    executor: compute_exec
+    overrides:
+      camera.period_ms: 100
+      detector.period_ms: 10
+      tracker.period_ms: 10
+  prod:
+    executor: compute_exec
+    overrides:
+      camera.wcet_us: 1200
+      detector.wcet_us: 300
+      tracker.wcet_us: 300

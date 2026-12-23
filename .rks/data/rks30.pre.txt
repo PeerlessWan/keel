@@ -1,0 +1,21 @@
+tag=rks30 minutes=30 readers=4 start=2026-12-15T19:48:25+08:00 epoch=1797335305
+-- loadavg --
+2.74 3.38 2.87 1/430 3628665
+-- top --
+    PID %CPU     ELAPSED COMMAND
+ 791863 36.2  7-08:01:56 qcar_camera_nod
+2826112 20.7  5-01:33:32 qcar_perception
+2826110 11.5  5-01:33:33 qcar_remote_nod
+3628387 11.0       00:01 sshd
+ 791961  9.5  7-08:01:56 qcar_sync_node
+ 791933  7.4  7-08:01:56 qcar_health_nod
+    894  3.9  7-23:52:58 dbus-daemon
+-- thermal --
+soc-thermal=52692 bigcore0-thermal=52692 bigcore1-thermal=52692 littlecore-thermal=52692 center-thermal=52692 gpu-thermal=51769 npu-thermal=51769 
+-- freqs --
+0 1 2 3:1800000 4 5:1200000 6 7:600000 
+-- shm --
+-- dmesg tail --
+[630480.755586] [dhd] [wlan0] wl_bss_roaming_done : 08:eb:f6:18:c3:f1(chan=5g-44/40MHz) => 08:eb:f6:18:c3:f1(chan=5g-60/40MHz, rssi:   0)
+[630480.772364] [dhd] [wlan0] wl_add_keyext : key index (0) for 08:eb:f6:18:c3:f1
+[630480.779185] [dhd] [wlan0] wl_cfg80211_set_suspend_bcn_li_dtim : bcn_li_dtim:0 lpas:0 bcn_to_dly:0
